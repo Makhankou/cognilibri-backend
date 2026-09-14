@@ -1,6 +1,22 @@
-# Git Workflow
+# Company Library API
 
-## Branch Strategy
+A RESTful ASP.NET Web API for managing a company library and book reservations.
+
+The system allows employees to:
+
+- Browse available books
+- Reserve and borrow books
+- Return borrowed books
+- Rate books
+- Write reviews
+- Maintain a personal wishlist
+- Track book availability and reservation status
+
+The application is designed to simplify book sharing within the company and improve knowledge exchange between employees.
+
+## Git Workflow
+
+### Branch Strategy
 
 The `main` branch is the production-ready branch and is protected.
 
@@ -12,14 +28,10 @@ The `main` branch is the production-ready branch and is protected.
 - All changes must be merged through a Pull Request (PR).
 - At least one code review approval is required before merging.
 - All CI/CD checks must pass before a PR can be merged.
-- Feature branches should be created from the latest `main`.
 
 ### Branch Naming Convention
 
-Use the following format:
+All feature branches should follow this format:
 
-``feature/[JIRA-ticket-number]-short-description
-
-**Good examples**
-feature/PSF2F-1-library-list
-feature/PSF2F-2-add-library-item
+```text
+feature/[JIRA-ticket-number]-short-description
