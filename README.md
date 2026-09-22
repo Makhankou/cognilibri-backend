@@ -35,3 +35,19 @@ All feature branches should follow this format:
 
 ```text
 feature/[JIRA-ticket-number]-short-description
+```
+## DB Workflow
+
+- Models live in Data/Models, when adding new models, make sure to add them to the LibraryAppDbContext class in Data/LibraryAppDbContext.cs so it registers with the database context.
+- Before creating a new migration pull or merge the latest changes from the `main` branch to avoid conflicts with other migrations.
+- After adding new models or properties, run the following command in the nuGet Package Manager Console (Tools -> NuGet Package Manager -> Package Manager Console) to create a migration:
+```bash 
+Add-Migration MigrationName -Context AppDbContext
+```
+- After creating the migration, apply it to the database using:
+```bash
+Update-Database -Context AppDbContext
+```
+- After running git pull, if there are new migrations, apply them to the database using the same commmand as above.
+- Only run Add-Migration during initial setup or when there are new migrations. Do not run it after every pull, as it may cause issues with existing data.
+
