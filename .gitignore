@@ -415,6 +415,9 @@ FodyWeavers.xsd
 !.vscode/extensions.json
 !.vscode/*.code-snippets
 
+# IntelliJ Idea files
+.idea/
+
 # Local History for Visual Studio Code
 .history/
 
