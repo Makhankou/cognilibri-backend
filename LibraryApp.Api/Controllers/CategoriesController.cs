@@ -39,7 +39,7 @@ namespace LibraryApp.Api.Controllers
         {
             var name = request.Name.Trim();
 
-            if (await NameExistsAsync(name, cancellationToken))
+            if (await NameExistsAsync(name, excludeId: null, cancellationToken))
             {
                 return DuplicateNameConflict(name);
             }
@@ -55,7 +55,7 @@ namespace LibraryApp.Api.Controllers
             {
                 // Rare case: someone else created the same name at the same moment,
                 // and the unique index on Name blocked this insert.
-                if (await NameExistsAsync(name, cancellationToken))
+                if (await NameExistsAsync(name, excludeId: null, cancellationToken))
                 {
                     return DuplicateNameConflict(name);
                 }
@@ -67,10 +67,57 @@ namespace LibraryApp.Api.Controllers
             return StatusCode(StatusCodes.Status201Created, result);
         }
 
-        private Task<bool> NameExistsAsync(string name, CancellationToken cancellationToken)
+        [HttpPut("{id:int}")]
+        [ProducesResponseType<CategoryDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<CategoryDto>> Update(
+            int id,
+            UpdateCategoryRequest request,
+            CancellationToken cancellationToken)
+        {
+            var category = await _db.Categories
+                .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+            if (category is null)
+            {
+                return CategoryNotFound(id);
+            }
+
+            var name = request.Name.Trim();
+
+            if (await NameExistsAsync(name, excludeId: id, cancellationToken))
+            {
+                return DuplicateNameConflict(name);
+            }
+
+            category.Name = name;
+
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                // Rare case: someone else took this name at the same moment.
+                if (await NameExistsAsync(name, excludeId: id, cancellationToken))
+                {
+                    return DuplicateNameConflict(name);
+                }
+
+                throw;
+            }
+
+            return Ok(new CategoryDto(category.Id, category.Name));
+        }
+
+        private Task<bool> NameExistsAsync(string name, int? excludeId, CancellationToken cancellationToken)
         {
             var lowered = name.ToLowerInvariant();
-            return _db.Categories.AnyAsync(c => c.Name.ToLower() == lowered, cancellationToken);
+            return _db.Categories.AnyAsync(
+                c => c.Name.ToLower() == lowered && (excludeId == null || c.Id != excludeId),
+                cancellationToken);
         }
 
         private ObjectResult DuplicateNameConflict(string name)
@@ -79,6 +126,14 @@ namespace LibraryApp.Api.Controllers
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Category already exists",
                 detail: $"A category named '{name}' already exists.");
+        }
+
+        private ObjectResult CategoryNotFound(int id)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Category not found",
+                detail: $"No category with id {id} exists.");
         }
     }
 }
