@@ -40,7 +40,7 @@ namespace LibraryApp.Api.Controllers
         {
             var name = request.Name.Trim();
 
-            var conflict = await FindDuplicateNameConflictAsync(name, cancellationToken);
+            var conflict = await FindDuplicateNameConflictAsync(name, excludeId: null, cancellationToken);
             if (conflict is not null)
             {
                 return conflict;
@@ -57,7 +57,7 @@ namespace LibraryApp.Api.Controllers
             {
                 // Rare case: someone else created the same name at the same moment,
                 // and the unique index on Name blocked this insert.
-                conflict = await FindDuplicateNameConflictAsync(name, cancellationToken);
+                conflict = await FindDuplicateNameConflictAsync(name, excludeId: null, cancellationToken);
                 if (conflict is not null)
                 {
                     return conflict;
@@ -70,17 +70,67 @@ namespace LibraryApp.Api.Controllers
             return StatusCode(StatusCodes.Status201Created, result);
         }
 
+        [HttpPut("{id:int}")]
+        [ProducesResponseType<LocationDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<LocationDto>> Update(
+            int id,
+            UpdateLocationRequest request,
+            CancellationToken cancellationToken)
+        {
+            // Deleted offices are hidden everywhere else, so they're "not found" here too.
+            var location = await _db.Locations
+                .FirstOrDefaultAsync(l => l.Id == id && !l.IsDeleted, cancellationToken);
+
+            if (location is null)
+            {
+                return LocationNotFound(id);
+            }
+
+            var name = request.Name.Trim();
+
+            var conflict = await FindDuplicateNameConflictAsync(name, excludeId: id, cancellationToken);
+            if (conflict is not null)
+            {
+                return conflict;
+            }
+
+            location.Name = name;
+
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                // Rare case: someone else took this name at the same moment.
+                conflict = await FindDuplicateNameConflictAsync(name, excludeId: id, cancellationToken);
+                if (conflict is not null)
+                {
+                    return conflict;
+                }
+
+                throw;
+            }
+
+            return Ok(new LocationDto(location.Id, location.Name));
+        }
+
         // Checks ALL locations, including deleted ones, because the unique index
-        // on Name covers deleted rows too.
+        // on Name covers deleted rows too. Pass excludeId when renaming, so the
+        // location being renamed doesn't count as its own duplicate.
         private async Task<ObjectResult?> FindDuplicateNameConflictAsync(
             string name,
+            int? excludeId,
             CancellationToken cancellationToken)
         {
             var lowered = name.ToLowerInvariant();
 
             var existing = await _db.Locations
                 .AsNoTracking()
-                .Where(l => l.Name.ToLower() == lowered)
+                .Where(l => l.Name.ToLower() == lowered && (excludeId == null || l.Id != excludeId))
                 .Select(l => new { l.Name, l.IsDeleted })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -97,6 +147,14 @@ namespace LibraryApp.Api.Controllers
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Location already exists",
                 detail: detail);
+        }
+
+        private ObjectResult LocationNotFound(int id)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Location not found",
+                detail: $"No location with id {id} exists.");
         }
     }
 }
