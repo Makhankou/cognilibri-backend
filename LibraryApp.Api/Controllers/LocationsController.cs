@@ -118,6 +118,27 @@ namespace LibraryApp.Api.Controllers
             return Ok(new LocationDto(location.Id, location.Name));
         }
 
+        [HttpDelete("{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+        {
+            // Already-deactivated offices are treated as not found, consistent with GET and PUT.
+            var location = await _db.Locations
+                .FirstOrDefaultAsync(l => l.Id == id && !l.IsDeleted, cancellationToken);
+
+            if (location is null)
+            {
+                return LocationNotFound(id);
+            }
+
+            // Soft delete: keep the row so book history stays linked to this office.
+            location.IsDeleted = true;
+            await _db.SaveChangesAsync(cancellationToken);
+
+            return NoContent();
+        }
+
         // Checks ALL locations, including deleted ones, because the unique index
         // on Name covers deleted rows too. Pass excludeId when renaming, so the
         // location being renamed doesn't count as its own duplicate.
