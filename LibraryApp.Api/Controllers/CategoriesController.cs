@@ -112,6 +112,35 @@ namespace LibraryApp.Api.Controllers
             return Ok(new CategoryDto(category.Id, category.Name));
         }
 
+        [HttpDelete("{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+        {
+            var category = await _db.Categories
+                .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+            if (category is null)
+            {
+                return CategoryNotFound(id);
+            }
+
+            var bookCount = await CountBooksUsingCategoryAsync(id, cancellationToken);
+            if (bookCount > 0)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Category is in use",
+                    detail: $"{bookCount} book(s) still use this category. Reassign or remove them before deleting it.");
+            }
+
+            _db.Categories.Remove(category);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            return NoContent();
+        }
+
         private Task<bool> NameExistsAsync(string name, int? excludeId, CancellationToken cancellationToken)
         {
             var lowered = name.ToLowerInvariant();
@@ -134,6 +163,14 @@ namespace LibraryApp.Api.Controllers
                 statusCode: StatusCodes.Status404NotFound,
                 title: "Category not found",
                 detail: $"No category with id {id} exists.");
+        }
+
+        // TODO: There is no Book entity yet, so no book can reference a category.
+        // When Book is added, replace the body with a real count, for example:
+        // return _db.Books.CountAsync(b => b.CategoryId == categoryId, cancellationToken);
+        private Task<int> CountBooksUsingCategoryAsync(int categoryId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(0);
         }
     }
 }
