@@ -9,6 +9,7 @@ namespace LibraryApp.Api.Data
 
         public DbSet<Category> Categories { get; set; }
         public DbSet<Location> Locations { get; set; }
+        public DbSet<Book> Books { get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
