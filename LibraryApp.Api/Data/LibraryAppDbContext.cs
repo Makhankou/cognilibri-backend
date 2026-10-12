@@ -10,6 +10,8 @@ namespace LibraryApp.Api.Data
         public DbSet<Category> Categories { get; set; }
         public DbSet<Location> Locations { get; set; }
         public DbSet<Book> Books { get; set; }
+        public DbSet<WishlistRequest> WishlistRequests { get; set; }
+        public DbSet<WishlistVote> WishlistVotes { get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
@@ -53,6 +55,36 @@ namespace LibraryApp.Api.Data
                     new Location { Id = 3, Name = "Klaipėda" },
                     new Location { Id = 4, Name = "Warsaw" }
                 );
+            });
+
+            modelBuilder.Entity<WishlistRequest>(entity =>
+            {
+                entity.Property(r => r.Title).IsRequired().HasMaxLength(200);
+                entity.Property(r => r.Author).IsRequired().HasMaxLength(100);
+                entity.Property(r => r.CoverUrl).HasMaxLength(500);
+                entity.Property(r => r.RequestedByUserId).IsRequired().HasMaxLength(200);
+
+                // Store the status as text ("Open", "Ordered"...) so it's readable in the database.
+                entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+
+                entity.Property(r => r.RequestedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                // The list endpoint always filters by status.
+                entity.HasIndex(r => r.Status);
+            });
+
+            modelBuilder.Entity<WishlistVote>(entity =>
+            {
+                entity.Property(v => v.UserId).IsRequired().HasMaxLength(200);
+                entity.Property(v => v.VotedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                entity.HasOne(v => v.WishlistRequest)
+                    .WithMany(r => r.Votes)
+                    .HasForeignKey(v => v.WishlistRequestId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // One vote per user per request.
+                entity.HasIndex(v => new { v.WishlistRequestId, v.UserId }).IsUnique();
             });
         }
     }
