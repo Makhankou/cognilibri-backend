@@ -10,6 +10,8 @@ namespace LibraryApp.Api.Data
         public DbSet<Category> Categories { get; set; }
         public DbSet<Location> Locations { get; set; }
         public DbSet<Book> Books { get; set; }
+        public DbSet<WishlistRequest> WishlistRequests { get; set; }
+        public DbSet<WishlistVote> WishlistVotes { get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
@@ -105,6 +107,36 @@ namespace LibraryApp.Api.Data
                     new Book { Id = 11, Title = "Cracking the Coding Interview: 150 Programming Questions and Solutions", Author = "Gayle Laakmann McDowell", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780984782857-L.jpg?default=false", Rating = 3.95, RatingCount = 35, Copies = 2 },
                     new Book { Id = 12, Title = "Clean Code", Author = "Robert C. Martin", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false", Rating = null, RatingCount = 0, Copies = 2 }
                 );
+            });
+
+            modelBuilder.Entity<WishlistRequest>(entity =>
+            {
+                entity.Property(r => r.Title).IsRequired().HasMaxLength(200);
+                entity.Property(r => r.Author).IsRequired().HasMaxLength(100);
+                entity.Property(r => r.CoverUrl).HasMaxLength(500);
+                entity.Property(r => r.RequestedByUserId).IsRequired().HasMaxLength(200);
+
+                // Store the status as text ("Open", "Ordered"...) so it's readable in the database.
+                entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+
+                entity.Property(r => r.RequestedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                // The list endpoint always filters by status.
+                entity.HasIndex(r => r.Status);
+            });
+
+            modelBuilder.Entity<WishlistVote>(entity =>
+            {
+                entity.Property(v => v.UserId).IsRequired().HasMaxLength(200);
+                entity.Property(v => v.VotedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                entity.HasOne(v => v.WishlistRequest)
+                    .WithMany(r => r.Votes)
+                    .HasForeignKey(v => v.WishlistRequestId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // One vote per user per request.
+                entity.HasIndex(v => new { v.WishlistRequestId, v.UserId }).IsUnique();
             });
         }
     }
