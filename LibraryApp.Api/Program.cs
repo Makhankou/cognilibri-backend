@@ -1,6 +1,8 @@
 using LibraryApp.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using LibraryApp.Api.Authentication;
+using Microsoft.AspNetCore.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +35,12 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddControllers();
 
+// TODO: replace with real authentication when the team adds login.
+builder.Services
+    .AddAuthentication(DevHeaderAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, DevHeaderAuthenticationHandler>(
+        DevHeaderAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi("internal");
@@ -48,6 +56,12 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("ReactApp");
 app.UseHttpsRedirection();
+
+app.UseCors("ReactApp");
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.UseAuthorization();
 
