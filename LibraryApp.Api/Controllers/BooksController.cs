@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryApp.Api.Controllers
 {
     [ApiController]
-    [Route("api/controller")]
+    [Route("api/library")]
     public class BooksController : ControllerBase
     {
         private readonly LibraryAppDbContext _db;
@@ -64,16 +64,6 @@ namespace LibraryApp.Api.Controllers
             }
 
             var offset = ((long)page - 1) * pageSize;
-
-            if (offset > int.MaxValue)
-            {
-                return BadRequest(new ProblemDetails
-                {
-                    Status = StatusCodes.Status400BadRequest,
-                    Title = "Invalid pagination parameters",
-                    Detail = "The requested page is too large."
-                });
-            }
 
             if (offset > int.MaxValue)
             {
