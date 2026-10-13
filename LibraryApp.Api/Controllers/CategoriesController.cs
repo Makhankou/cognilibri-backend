@@ -165,12 +165,9 @@ namespace LibraryApp.Api.Controllers
                 detail: $"No category with id {id} exists.");
         }
 
-        // TODO: There is no Book entity yet, so no book can reference a category.
-        // When Book is added, replace the body with a real count, for example:
-        // return _db.Books.CountAsync(b => b.CategoryId == categoryId, cancellationToken);
         private Task<int> CountBooksUsingCategoryAsync(int categoryId, CancellationToken cancellationToken)
         {
-            return Task.FromResult(0);
+            return _db.Books.CountAsync(b => b.Categories.Any(c => c.Id == categoryId), cancellationToken);
         }
     }
 }
