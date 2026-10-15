@@ -1,10 +1,10 @@
-using System.Security.Claims;
 using LibraryApp.Api.Data;
 using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web;
 
 namespace LibraryApp.Api.Controllers
 {
@@ -65,7 +65,8 @@ namespace LibraryApp.Api.Controllers
                 });
             }
 
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            // The Entra object id: stable per user, unlike the email or display name.
+            var userId = User.GetObjectId();
             if (string.IsNullOrEmpty(userId))
             {
                 return Unauthorized();
