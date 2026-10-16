@@ -1,8 +1,10 @@
-using LibraryApp.Api.Data;
-using Microsoft.EntityFrameworkCore;
-using Scalar.AspNetCore;
 using LibraryApp.Api.Authentication;
-using Microsoft.AspNetCore.Authentication;
+using LibraryApp.Api.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -39,34 +41,53 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddControllers();
 
-// TODO: replace with real authentication when the team adds login.
+// Validates Entra ID access tokens issued for the Library API app registration.
 builder.Services
-    .AddAuthentication(DevHeaderAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, DevHeaderAuthenticationHandler>(
-        DevHeaderAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
+
+// The fallback policy covers every endpoint without an [Authorize] or
+// [AllowAnonymous] attribute, so a new controller is protected by default.
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi("internal");
+builder.Services.AddOpenApi("internal", options =>
+    options.AddDocumentTransformer<EntraIdSecuritySchemeTransformer>());
 
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference(options => options.AddDocument("internal"));
+    // The docs stay open so Scalar can load; the API calls it sends still need a token.
+    app.MapOpenApi().AllowAnonymous();
+
+    // Scalar signs in as the UI app registration (a public client, so PKCE and
+    // no secret) and asks for a token for this API.
+    var scalar = app.Configuration.GetRequiredSection("Scalar");
+    app.MapScalarApiReference(options => options
+            .AddDocument("internal")
+            .AddPreferredSecuritySchemes(EntraIdSecuritySchemeTransformer.SchemeName)
+            .AddAuthorizationCodeFlow(EntraIdSecuritySchemeTransformer.SchemeName, flow => flow
+                .WithClientId(scalar["ClientId"]!)
+                .WithRedirectUri(scalar["RedirectUri"]!)
+                .WithSelectedScopes([scalar["Scope"]!])
+                .WithPkce(Pkce.Sha256)))
+        .AllowAnonymous();
 }
 
-app.UseCors("ReactApp");
 app.UseHttpsRedirection();
 
+// CORS runs before authentication so browser preflight requests, which never
+// carry a token, are answered instead of rejected with 401.
 app.UseCors("ReactApp");
-app.UseHttpsRedirection();
 
 app.UseAuthentication();
-app.UseAuthorization();
-
 app.UseAuthorization();
 
 app.MapControllers();
