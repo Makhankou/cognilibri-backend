@@ -7,6 +7,7 @@ namespace LibraryApp.Api.Extensions
         public static IServiceCollection AddApplicationServices(this IServiceCollection services)
         {
             services.AddScoped<ICategoryService, CategoryService>();
+            services.AddScoped<ILocationService, LocationService>();
             // Add the other services here as their controllers are refactored.
 
             return services;
