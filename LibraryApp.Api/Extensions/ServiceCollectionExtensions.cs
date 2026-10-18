@@ -8,6 +8,7 @@ namespace LibraryApp.Api.Extensions
         {
             services.AddScoped<ICategoryService, CategoryService>();
             services.AddScoped<ILocationService, LocationService>();
+            services.AddScoped<IBookService, BookService>();
             // Add the other services here as their controllers are refactored.
 
             return services;
