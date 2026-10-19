@@ -15,6 +15,7 @@ namespace LibraryApp.Api.Controllers
     {
         private const int MaxPageSize = 100;
         private static readonly string[] AllowedSorts = ["recommended", "title", "newest"];
+
         private readonly LibraryAppDbContext _db;
 
         public WishlistController(LibraryAppDbContext db)
@@ -63,7 +64,7 @@ namespace LibraryApp.Api.Controllers
                     Detail = "The requested page is too large."
                 });
             }
-            
+
             // The Entra object id: stable per user, unlike the email or display name.
             var userId = User.GetObjectId();
             if (string.IsNullOrEmpty(userId))
