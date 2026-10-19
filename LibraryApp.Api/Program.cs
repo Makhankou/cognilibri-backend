@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Scalar.AspNetCore;
+using LibraryApp.Api.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,8 +20,8 @@ var connectionString =
         "Connection string 'DefaultConnection' was not found.");
 
 builder.Services.AddDbContext<LibraryAppDbContext>(options =>
-    options.UseSqlServer(connectionString, 
-        sql => 
+    options.UseSqlServer(connectionString,
+        sql =>
         {
             sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
         }));
@@ -40,6 +41,8 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddControllers();
+
+builder.Services.AddApplicationServices();
 
 // Validates Entra ID access tokens issued for the Library API app registration.
 builder.Services
@@ -79,6 +82,13 @@ if (app.Environment.IsDevelopment())
                 .WithSelectedScopes([scalar["Scope"]!])
                 .WithPkce(Pkce.Sha256)))
         .AllowAnonymous();
+
+    // Microsoft sends Scalar's sign-in popup back here. Scalar reads the code from the
+    // popup's URL, which only works if this is a same-origin page that loads (not a 401).
+    app.MapGet(new Uri(scalar["RedirectUri"]!).AbsolutePath,
+            () => Results.Content("<!doctype html><title>Signing in...</title>", "text/html"))
+        .AllowAnonymous()
+        .ExcludeFromDescription();
 }
 
 app.UseHttpsRedirection();

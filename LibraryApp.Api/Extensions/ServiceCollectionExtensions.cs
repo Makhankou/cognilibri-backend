@@ -1,0 +1,17 @@
+using LibraryApp.Api.Services;
+
+namespace LibraryApp.Api.Extensions
+{
+    public static class ServiceCollectionExtensions
+    {
+        public static IServiceCollection AddApplicationServices(this IServiceCollection services)
+        {
+            services.AddScoped<ICategoryService, CategoryService>();
+            services.AddScoped<ILocationService, LocationService>();
+            services.AddScoped<IBookService, BookService>();
+            services.AddScoped<IWishlistService, WishlistService>();
+
+            return services;
+        }
+    }
+}
