@@ -82,6 +82,13 @@ if (app.Environment.IsDevelopment())
                 .WithSelectedScopes([scalar["Scope"]!])
                 .WithPkce(Pkce.Sha256)))
         .AllowAnonymous();
+
+    // Microsoft sends Scalar's sign-in popup back here. Scalar reads the code from the
+    // popup's URL, which only works if this is a same-origin page that loads (not a 401).
+    app.MapGet(new Uri(scalar["RedirectUri"]!).AbsolutePath,
+            () => Results.Content("<!doctype html><title>Signing in...</title>", "text/html"))
+        .AllowAnonymous()
+        .ExcludeFromDescription();
 }
 
 app.UseHttpsRedirection();
