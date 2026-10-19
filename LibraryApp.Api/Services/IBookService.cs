@@ -1,0 +1,14 @@
+using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Services;
+
+namespace LibraryApp.Api.Services
+{
+    public interface IBookService
+    {
+        Task<ServiceResult<PagedResultDto<BookCatalogDto>>> GetCatalogAsync(
+            int? categoryId,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken);
+    }
+}
