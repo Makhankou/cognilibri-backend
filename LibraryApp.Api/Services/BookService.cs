@@ -104,6 +104,35 @@ namespace LibraryApp.Api.Services
                 totalPages));
         }
 
+        public async Task<ServiceResult<BookDetailsDto>> GetByIdAsync(int id, CancellationToken cancellationToken)
+        {
+            var book = await _db.Books
+                .AsNoTracking()
+                .Where(b => b.Id == id)
+                .Select(b => new BookDetailsDto(
+                    b.Id,
+                    b.Title,
+                    b.Author,
+                    b.CoverUrl,
+                    b.Description,
+                    b.Categories
+                        .OrderBy(c => c.Name)
+                        .Select(c => new CategoryDto(c.Id, c.Name))
+                        .ToList()
+                ))
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (book is null)
+            {
+                return ServiceResult<BookDetailsDto>.Failure(new ServiceError(
+                    ServiceErrorType.NotFound,
+                    "Book not found",
+                    "This book doesn't exist or has been removed."));
+            }
+
+            return ServiceResult<BookDetailsDto>.Success(book);
+        }
+
         private static ServiceResult<PagedResultDto<BookCatalogDto>> Fail(ServiceError error)
         {
             return ServiceResult<PagedResultDto<BookCatalogDto>>.Failure(error);

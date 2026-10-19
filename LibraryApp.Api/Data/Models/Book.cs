@@ -13,6 +13,8 @@ namespace LibraryApp.Api.Data.Models
         public string Author { get; set; } = string.Empty;
         [MaxLength(500)]
         public string? CoverUrl { get; set; }
+        [MaxLength(4000)]
+        public string? Description { get; set; }
         public double? Rating { get; set; }
         public int RatingCount { get; set; }
         public int Copies { get; set; }
