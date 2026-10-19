@@ -10,5 +10,7 @@ namespace LibraryApp.Api.Services
             int page,
             int pageSize,
             CancellationToken cancellationToken);
+
+        Task<ServiceResult<BookDetailsDto>> GetByIdAsync(int id, CancellationToken cancellationToken);
     }
 }

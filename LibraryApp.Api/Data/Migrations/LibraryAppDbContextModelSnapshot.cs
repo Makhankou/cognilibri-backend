@@ -149,6 +149,10 @@ namespace LibraryApp.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<double?>("Rating")
                         .HasColumnType("float");
 
@@ -171,6 +175,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Charles Petzold",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780470229057-L.jpg?default=false",
+                            Description = "Mathematician Alan Turing invented an imaginary computer known as the Turing Machine; in an age before computers, he explored the concept of what it meant to be \"computable,\" creating the field of computability theory in the process, a foundation of present-day computer programming.\n\nThe book expands Turing's original 36-page paper with additional background chapters and extensive annotations; the author elaborates on and clarifies many of Turing's statements, making the original difficult-to-read document accessible to present day programmers, computer science majors, math geeks, and others.\n\nInterwoven into the narrative are the highlights of Turing's own life: his years at Cambridge and Princeton, his secret work in cryptanalysis during World War II, his involvement in seminal computer projects, his speculations about artificial intelligence, his arrest and prosecution for the crime of \"gross indecency,\" and his early death by apparent suicide at the age of 41.",
                             Rating = 4.2199999999999998,
                             RatingCount = 18,
                             Title = "The Annotated Turing: A Guided Tour Through Alan Turing's Historic Paper on Computability and the Turing Machine"
@@ -181,6 +186,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Robert Sedgewick, Kevin Wayne",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321573513-L.jpg?default=false",
+                            Description = "A survey of the most important algorithms and data structures in use today, from sorting and searching to graph processing and string algorithms, with implementations in Java.",
                             Rating = 4.2199999999999998,
                             RatingCount = 31,
                             Title = "Algorithms"
@@ -191,6 +197,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Andy Hunt, Dave Thomas",
                             Copies = 0,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780201616224-L.jpg?default=false",
+                            Description = "Practical advice for software developers on writing flexible, maintainable code, from personal responsibility and career growth to architecture, testing and automation.",
                             Rating = 4.2199999999999998,
                             RatingCount = 42,
                             Title = "The Pragmatic Programmer"
@@ -201,6 +208,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Steve Krug",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321965516-L.jpg?default=false",
+                            Description = "A short, illustrated guide to web and mobile usability: how to design pages people understand at a glance, and how to run simple usability tests on your own.",
                             Rating = 4.25,
                             RatingCount = 27,
                             Title = "Don't Make Me Think, Revisited"
@@ -211,6 +219,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Chip Heath, Dan Heath",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9781400064281-L.jpg?default=false",
+                            Description = "Why some ideas survive and others die. The authors describe six principles (simplicity, unexpectedness, concreteness, credibility, emotions and stories) that make ideas memorable.",
                             Rating = 3.9500000000000002,
                             RatingCount = 12,
                             Title = "Made to Stick"
@@ -221,6 +230,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Aurélien Géron",
                             Copies = 0,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9781492032649-L.jpg?default=false",
+                            Description = "A hands-on introduction to machine learning with Python, covering classic models with Scikit-Learn and deep neural networks with Keras and TensorFlow.",
                             Rating = 4.54,
                             RatingCount = 23,
                             Title = "Hands-on Machine Learning with Scikit-Learn, Keras, and TensorFlow"
@@ -230,6 +240,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Id = 7,
                             Author = "Brian Clegg",
                             Copies = 2,
+                            Description = "A short introduction to big data: how huge amounts of information are collected and analysed, and what that means for business, science and privacy.",
                             Rating = 3.1699999999999999,
                             RatingCount = 6,
                             Title = "Big Data"
@@ -240,6 +251,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Simon Singh",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780385495325-L.jpg?default=false",
+                            Description = "The history of codes and code-breaking, from ancient Egypt and Mary Queen of Scots to the Enigma machine, public-key cryptography and quantum cryptography.",
                             Rating = 4.0300000000000002,
                             RatingCount = 9,
                             Title = "The Code Book: The Science of Secrecy from Ancient Egypt to Quantum Cryptography"
@@ -250,6 +262,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Martin Fowler",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321127426-L.jpg?default=false",
+                            Description = "A catalogue of patterns for building enterprise applications, covering layering, domain logic, mapping objects to relational databases, web presentation and concurrency.",
                             Rating = 3.1699999999999999,
                             RatingCount = 14,
                             Title = "Patterns of Enterprise Application Architecture"
@@ -260,6 +273,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Nick Bostrom",
                             Copies = 0,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780199678112-L.jpg?default=false",
+                            Description = "What happens when machines surpass humans in general intelligence? Nick Bostrom explores the paths that could lead to superintelligence, the dangers it could bring, and the strategies that might make its arrival survivable.",
                             Rating = 4.54,
                             RatingCount = 8,
                             Title = "Superintelligence: Paths, Dangers, Strategies"
@@ -270,6 +284,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Gayle Laakmann McDowell",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780984782857-L.jpg?default=false",
+                            Description = "Interview preparation for software engineers: 150 programming questions with detailed solutions, plus advice on how technical interviews work and how to prepare for them.",
                             Rating = 3.9500000000000002,
                             RatingCount = 35,
                             Title = "Cracking the Coding Interview: 150 Programming Questions and Solutions"
@@ -280,6 +295,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Robert C. Martin",
                             Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false",
+                            Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.",
                             RatingCount = 0,
                             Title = "Clean Code"
                         });
