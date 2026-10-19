@@ -1,6 +1,8 @@
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Identity.Web;
 
 namespace LibraryApp.Api.Controllers
 {
@@ -43,6 +45,50 @@ namespace LibraryApp.Api.Controllers
             return result.IsSuccess
                 ? Ok(result.Value)
                 : ToProblem(result.Error);
+        }
+
+        // Admin-only once roles exist (PSF2F-59); like Categories and Locations,
+        // any signed-in user can call it until then.
+        [HttpPost("/api/books")]
+        [ProducesResponseType<BookDetailsDto>(StatusCodes.Status201Created)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<BookDetailsDto>> Create(
+            CreateBookRequest request,
+            CancellationToken cancellationToken)
+        {
+            // The Entra object id: stable per user, unlike the email or display name.
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _books.CreateAsync(request, userId, cancellationToken);
+
+            return result.IsSuccess
+                ? StatusCode(StatusCodes.Status201Created, result.Value)
+                : ToProblem(result.Error);
+        }
+
+        // Anonymous because browsers load covers with <img>, which can't send a
+        // bearer token. A cover is public information, like the external cover URLs.
+        [AllowAnonymous]
+        [HttpGet("/api/books/{id:int}/cover")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetCover(int id, CancellationToken cancellationToken)
+        {
+            var result = await _books.GetCoverAsync(id, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return ToProblem(result.Error);
+            }
+
+            // Value is always set on success; ServiceResult just can't tell the compiler.
+            var cover = result.Value!;
+            return File(cover.Content, cover.ContentType);
         }
     }
 }

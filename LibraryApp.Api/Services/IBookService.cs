@@ -12,5 +12,12 @@ namespace LibraryApp.Api.Services
             CancellationToken cancellationToken);
 
         Task<ServiceResult<BookDetailsDto>> GetByIdAsync(int id, CancellationToken cancellationToken);
+
+        Task<ServiceResult<BookDetailsDto>> CreateAsync(
+            CreateBookRequest request,
+            string userId,
+            CancellationToken cancellationToken);
+
+        Task<ServiceResult<BookCoverDto>> GetCoverAsync(int bookId, CancellationToken cancellationToken);
     }
 }

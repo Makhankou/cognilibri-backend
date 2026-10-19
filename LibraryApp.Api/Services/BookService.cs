@@ -1,4 +1,5 @@
 using LibraryApp.Api.Data;
+using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,9 @@ namespace LibraryApp.Api.Services
     public class BookService : IBookService
     {
         private const int MaxPageSize = 100;
+        // The Author column holds all authors joined with ", ".
+        private const int MaxAuthorsLength = 100;
+        private const int MaxCoverBytes = 2 * 1024 * 1024;
 
         private readonly LibraryAppDbContext _db;
 
@@ -85,10 +89,12 @@ namespace LibraryApp.Api.Services
                     b.Id,
                     b.Title,
                     b.Author,
-                    b.CoverUrl,
+                    // An uploaded cover wins over a stored external URL.
+                    b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
                     b.RatingCount > 0 ? b.Rating : null,
                     b.RatingCount,
-                    b.Copies > 0 ? "Available" : "Unavailable",
+                    // Copies at a deleted location can't be borrowed.
+                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
                     b.Categories
                         .Select(c => c.Id)
                         .OrderBy(id => id)
@@ -113,11 +119,24 @@ namespace LibraryApp.Api.Services
                     b.Id,
                     b.Title,
                     b.Author,
-                    b.CoverUrl,
+                    b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
                     b.Description,
                     b.Categories
                         .OrderBy(c => c.Name)
                         .Select(c => new CategoryDto(c.Id, c.Name))
+                        .ToList(),
+                    b.Isbn,
+                    b.Format,
+                    b.PageCount,
+                    b.PublicationDate,
+                    b.Publisher,
+                    b.EditionLanguage,
+                    b.Series,
+                    b.Items
+                        .Where(i => !i.Location.IsDeleted)
+                        .GroupBy(i => new { i.LocationId, i.Location.Name })
+                        .OrderBy(g => g.Key.Name)
+                        .Select(g => new LocationCopiesDto(g.Key.LocationId, g.Key.Name, g.Count()))
                         .ToList()
                 ))
                 .FirstOrDefaultAsync(cancellationToken);
@@ -132,6 +151,289 @@ namespace LibraryApp.Api.Services
 
             return ServiceResult<BookDetailsDto>.Success(book);
         }
+
+        public async Task<ServiceResult<BookDetailsDto>> CreateAsync(
+            CreateBookRequest request,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            var authors = request.Authors
+                .Select(a => a.Trim())
+                .Where(a => a.Length > 0)
+                .ToList();
+
+            if (authors.Count == 0)
+            {
+                return Invalid("Add at least one author.");
+            }
+
+            var author = string.Join(", ", authors);
+
+            if (author.Length > MaxAuthorsLength)
+            {
+                return Invalid($"The authors can be at most {MaxAuthorsLength} characters together.");
+            }
+
+            var isbn = NormalizeIsbn(request.Isbn);
+
+            if (isbn is null)
+            {
+                return Invalid("Enter a valid ISBN-10 or ISBN-13.");
+            }
+
+            if (request.Copies.DistinctBy(c => c.LocationId).Count() != request.Copies.Count)
+            {
+                return Invalid("Each location can be listed only once.");
+            }
+
+            var copies = request.Copies.Where(c => c.Count > 0).ToList();
+
+            if (copies.Count == 0)
+            {
+                return Invalid("At least one location must have one or more copies.");
+            }
+
+            var locationIds = copies.Select(c => c.LocationId).ToList();
+            var activeLocationCount = await _db.Locations
+                .CountAsync(l => locationIds.Contains(l.Id) && !l.IsDeleted, cancellationToken);
+
+            if (activeLocationCount != locationIds.Count)
+            {
+                return Invalid("One or more of the locations don't exist.");
+            }
+
+            // Loaded tracked, because the new book links to them.
+            var categoryIds = request.CategoryIds.Distinct().ToList();
+            var categories = await _db.Categories
+                .Where(c => categoryIds.Contains(c.Id))
+                .ToListAsync(cancellationToken);
+
+            if (categories.Count != categoryIds.Count)
+            {
+                return Invalid("One or more of the categories don't exist.");
+            }
+
+            BookCover? cover = null;
+
+            if (!string.IsNullOrEmpty(request.Cover))
+            {
+                cover = ParseCover(request.Cover);
+
+                if (cover is null)
+                {
+                    return Invalid("The cover must be a JPG, PNG or WebP image of at most 2 MB.");
+                }
+            }
+
+            if (await IsbnExistsAsync(isbn, cancellationToken))
+            {
+                return ServiceResult<BookDetailsDto>.Failure(DuplicateIsbn());
+            }
+
+            var book = new Book
+            {
+                Title = request.Title.Trim(),
+                Author = author,
+                Description = TrimToNull(request.Description),
+                Isbn = isbn,
+                Format = request.Format,
+                PageCount = request.PageCount,
+                PublicationDate = request.PublicationDate,
+                Publisher = TrimToNull(request.Publisher),
+                EditionLanguage = TrimToNull(request.EditionLanguage),
+                Series = TrimToNull(request.Series),
+                CreatedByUserId = userId,
+                Categories = categories,
+                Cover = cover,
+                // One row per physical copy.
+                Items = copies
+                    .SelectMany(c => Enumerable.Range(0, c.Count).Select(_ => new BookItem { LocationId = c.LocationId }))
+                    .ToList()
+            };
+
+            _db.Books.Add(book);
+
+            // One SaveChanges is one transaction: the book, its copies, categories
+            // and cover are saved together or not at all.
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                // Rare case: someone registered the same ISBN at the same moment,
+                // and the unique index on Isbn blocked this insert.
+                if (await IsbnExistsAsync(isbn, cancellationToken))
+                {
+                    return ServiceResult<BookDetailsDto>.Failure(DuplicateIsbn());
+                }
+
+                throw;
+            }
+
+            return await GetByIdAsync(book.Id, cancellationToken);
+        }
+
+        public async Task<ServiceResult<BookCoverDto>> GetCoverAsync(int bookId, CancellationToken cancellationToken)
+        {
+            var cover = await _db.BookCovers
+                .AsNoTracking()
+                .Where(c => c.BookId == bookId)
+                .Select(c => new BookCoverDto(c.Content, c.ContentType))
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (cover is null)
+            {
+                return ServiceResult<BookCoverDto>.Failure(new ServiceError(
+                    ServiceErrorType.NotFound,
+                    "Cover not found",
+                    "This book has no uploaded cover."));
+            }
+
+            return ServiceResult<BookCoverDto>.Success(cover);
+        }
+
+        private Task<bool> IsbnExistsAsync(string isbn, CancellationToken cancellationToken)
+        {
+            return _db.Books.AnyAsync(b => b.Isbn == isbn, cancellationToken);
+        }
+
+        // Returns the ISBN without hyphens and spaces (ISBN-10 may end in X), or
+        // null when it isn't a valid ISBN-10 or ISBN-13 (wrong length or check digit).
+        private static string? NormalizeIsbn(string input)
+        {
+            var isbn = input.Replace("-", "").Replace(" ", "").ToUpperInvariant();
+
+            return isbn.Length switch
+            {
+                10 when IsValidIsbn10(isbn) => isbn,
+                13 when IsValidIsbn13(isbn) => isbn,
+                _ => null
+            };
+        }
+
+        // Weights 10 down to 1; the sum must divide by 11. X stands for 10 in the last place.
+        private static bool IsValidIsbn10(string isbn)
+        {
+            var sum = 0;
+
+            for (var i = 0; i < 10; i++)
+            {
+                int digit;
+
+                if (i == 9 && isbn[i] == 'X')
+                {
+                    digit = 10;
+                }
+                else if (char.IsAsciiDigit(isbn[i]))
+                {
+                    digit = isbn[i] - '0';
+                }
+                else
+                {
+                    return false;
+                }
+
+                sum += digit * (10 - i);
+            }
+
+            return sum % 11 == 0;
+        }
+
+        // Weights alternate 1 and 3; the sum must divide by 10.
+        private static bool IsValidIsbn13(string isbn)
+        {
+            if (!isbn.All(char.IsAsciiDigit))
+            {
+                return false;
+            }
+
+            var sum = 0;
+
+            for (var i = 0; i < 13; i++)
+            {
+                sum += (isbn[i] - '0') * (i % 2 == 0 ? 1 : 3);
+            }
+
+            return sum % 10 == 0;
+        }
+
+        // Expects "data:<type>;base64,<data>". The declared type is ignored: the
+        // file's first bytes decide, so a renamed file of another type is rejected.
+        private static BookCover? ParseCover(string dataUrl)
+        {
+            var comma = dataUrl.IndexOf(',');
+
+            if (!dataUrl.StartsWith("data:") || comma < 0 || !dataUrl[..comma].EndsWith(";base64"))
+            {
+                return null;
+            }
+
+            var base64 = dataUrl[(comma + 1)..];
+
+            // Checked before decoding, so an oversized upload isn't decoded at all.
+            if (base64.Length > (MaxCoverBytes + 2) / 3 * 4)
+            {
+                return null;
+            }
+
+            byte[] content;
+
+            try
+            {
+                content = Convert.FromBase64String(base64);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+
+            var contentType = DetectImageType(content);
+
+            return content.Length <= MaxCoverBytes && contentType is not null
+                ? new BookCover { Content = content, ContentType = contentType }
+                : null;
+        }
+
+        private static string? DetectImageType(byte[] content)
+        {
+            var bytes = content.AsSpan();
+
+            if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
+            {
+                return "image/jpeg";
+            }
+
+            if (bytes.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+            {
+                return "image/png";
+            }
+
+            if (bytes.Length >= 12 && bytes[..4].SequenceEqual("RIFF"u8) && bytes[8..12].SequenceEqual("WEBP"u8))
+            {
+                return "image/webp";
+            }
+
+            return null;
+        }
+
+        private static string? TrimToNull(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static ServiceResult<BookDetailsDto> Invalid(string detail)
+        {
+            return ServiceResult<BookDetailsDto>.Failure(new ServiceError(
+                ServiceErrorType.Validation,
+                "Invalid book",
+                detail));
+        }
+
+        private static ServiceError DuplicateIsbn() => new(
+            ServiceErrorType.Conflict,
+            "Book already exists",
+            "A book with this ISBN already exists.");
 
         private static ServiceResult<PagedResultDto<BookCatalogDto>> Fail(ServiceError error)
         {
