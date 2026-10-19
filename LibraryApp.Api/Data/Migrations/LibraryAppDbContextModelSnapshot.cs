@@ -405,6 +405,9 @@ namespace LibraryApp.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Isbn")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTimeOffset>("RequestedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetimeoffset")
