@@ -120,6 +120,10 @@ namespace LibraryApp.Api.Services
                     b.Title,
                     b.Author,
                     b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
+                    b.RatingCount > 0 ? b.Rating : null,
+                    b.RatingCount,
+                    // Same rule as the catalog, so the card and the page agree.
+                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
                     b.Description,
                     b.Categories
                         .OrderBy(c => c.Name)
@@ -132,11 +136,10 @@ namespace LibraryApp.Api.Services
                     b.Publisher,
                     b.EditionLanguage,
                     b.Series,
-                    b.Items
-                        .Where(i => !i.Location.IsDeleted)
-                        .GroupBy(i => new { i.LocationId, i.Location.Name })
-                        .OrderBy(g => g.Key.Name)
-                        .Select(g => new LocationCopiesDto(g.Key.LocationId, g.Key.Name, g.Count()))
+                    _db.Locations
+                        .Where(l => !l.IsDeleted)
+                        .OrderBy(l => l.Name)
+                        .Select(l => new LocationCopiesDto(l.Id, l.Name, b.Items.Count(i => i.LocationId == l.Id)))
                         .ToList()
                 ))
                 .FirstOrDefaultAsync(cancellationToken);
