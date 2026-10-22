@@ -139,7 +139,7 @@ namespace LibraryApp.Api.Services
                     _db.Locations
                         .Where(l => !l.IsDeleted)
                         .OrderBy(l => l.Name)
-                        .Select(l => new LocationCopiesDto(l.Id, l.Name, b.Items.Count(i => i.LocationId == l.Id)))
+                        .Select(l => new LocationCopiesDto(l.Id, l.Name, l.Address, b.Items.Count(i => i.LocationId == l.Id)))
                         .ToList()
                 ))
                 .FirstOrDefaultAsync(cancellationToken);

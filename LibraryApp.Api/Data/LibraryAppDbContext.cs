@@ -48,6 +48,9 @@ namespace LibraryApp.Api.Data
                     .IsRequired()
                     .HasMaxLength(100);
 
+                entity.Property(location => location.Address)
+                    .HasMaxLength(200);
+
                 entity.HasIndex(location => location.Name)
                     .IsUnique();
 
