@@ -93,8 +93,12 @@ namespace LibraryApp.Api.Services
                     b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
                     b.RatingCount > 0 ? b.Rating : null,
                     b.RatingCount,
+                    // Available while a copy at an active location has no active reservation.
                     // Copies at a deleted location can't be borrowed.
-                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
+                    b.Items.Any(i => !i.Location.IsDeleted
+                        && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null))
+                        ? "Available"
+                        : "Unavailable",
                     b.Categories
                         .Select(c => c.Id)
                         .OrderBy(id => id)
@@ -123,7 +127,10 @@ namespace LibraryApp.Api.Services
                     b.RatingCount > 0 ? b.Rating : null,
                     b.RatingCount,
                     // Same rule as the catalog, so the card and the page agree.
-                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
+                    b.Items.Any(i => !i.Location.IsDeleted
+                        && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null))
+                        ? "Available"
+                        : "Unavailable",
                     b.Description,
                     b.Categories
                         .OrderBy(c => c.Name)
@@ -143,7 +150,10 @@ namespace LibraryApp.Api.Services
                             l.Id,
                             l.Name,
                             l.Address,
-                            b.Items.Count(i => i.LocationId == l.Id),
+                            // Counted from the rows, never stored: a reservation takes a
+                            // copy out, and its return (ReturnedAt) puts it back.
+                            b.Items.Count(i => i.LocationId == l.Id
+                                && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null)),
                             b.Items
                                 .Where(i => i.LocationId == l.Id)
                                 .OrderBy(i => i.ItemCode)
