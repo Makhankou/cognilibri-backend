@@ -144,33 +144,42 @@ namespace LibraryApp.Api.Data
                     .HasForeignKey(i => i.LocationId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                entity.Property(i => i.ItemCode)
+                    .IsRequired()
+                    .HasMaxLength(7);
+
+                entity.HasIndex(i => i.ItemCode)
+                    .IsUnique();
+
                 // Spread over several locations so per-location counts can be checked.
+                // The item codes are the id-based ones the AddBookItemCode migration
+                // gave the copies that existed before codes were generated (PSF2F-71).
                 // Books 3, 6 and 10 have no copies, so they show as unavailable.
                 entity.HasData(
-                    new BookItem { Id = 1, BookId = 1, LocationId = 2 },
-                    new BookItem { Id = 2, BookId = 1, LocationId = 2 },
-                    new BookItem { Id = 3, BookId = 1, LocationId = 2 },
-                    new BookItem { Id = 4, BookId = 1, LocationId = 1 },
-                    new BookItem { Id = 5, BookId = 1, LocationId = 1 },
-                    new BookItem { Id = 6, BookId = 2, LocationId = 1 },
-                    new BookItem { Id = 7, BookId = 2, LocationId = 1 },
-                    new BookItem { Id = 8, BookId = 2, LocationId = 2 },
-                    new BookItem { Id = 9, BookId = 4, LocationId = 2 },
-                    new BookItem { Id = 10, BookId = 4, LocationId = 2 },
-                    new BookItem { Id = 11, BookId = 5, LocationId = 1 },
-                    new BookItem { Id = 12, BookId = 5, LocationId = 3 },
-                    new BookItem { Id = 13, BookId = 7, LocationId = 4 },
-                    new BookItem { Id = 14, BookId = 8, LocationId = 2 },
-                    new BookItem { Id = 15, BookId = 8, LocationId = 1 },
-                    new BookItem { Id = 16, BookId = 8, LocationId = 4 },
-                    new BookItem { Id = 17, BookId = 9, LocationId = 1 },
-                    new BookItem { Id = 18, BookId = 9, LocationId = 1 },
-                    new BookItem { Id = 19, BookId = 11, LocationId = 2 },
-                    new BookItem { Id = 20, BookId = 11, LocationId = 2 },
-                    new BookItem { Id = 21, BookId = 11, LocationId = 3 },
-                    new BookItem { Id = 22, BookId = 11, LocationId = 4 },
-                    new BookItem { Id = 23, BookId = 12, LocationId = 2 },
-                    new BookItem { Id = 24, BookId = 12, LocationId = 1 }
+                    new BookItem { Id = 1, BookId = 1, LocationId = 2, ItemCode = "000001Y" },
+                    new BookItem { Id = 2, BookId = 1, LocationId = 2, ItemCode = "000002W" },
+                    new BookItem { Id = 3, BookId = 1, LocationId = 2, ItemCode = "000003T" },
+                    new BookItem { Id = 4, BookId = 1, LocationId = 1, ItemCode = "000004R" },
+                    new BookItem { Id = 5, BookId = 1, LocationId = 1, ItemCode = "000005P" },
+                    new BookItem { Id = 6, BookId = 2, LocationId = 1, ItemCode = "000006M" },
+                    new BookItem { Id = 7, BookId = 2, LocationId = 1, ItemCode = "000007J" },
+                    new BookItem { Id = 8, BookId = 2, LocationId = 2, ItemCode = "000008G" },
+                    new BookItem { Id = 9, BookId = 4, LocationId = 2, ItemCode = "000009E" },
+                    new BookItem { Id = 10, BookId = 4, LocationId = 2, ItemCode = "00000AC" },
+                    new BookItem { Id = 11, BookId = 5, LocationId = 1, ItemCode = "00000BA" },
+                    new BookItem { Id = 12, BookId = 5, LocationId = 3, ItemCode = "00000C8" },
+                    new BookItem { Id = 13, BookId = 7, LocationId = 4, ItemCode = "00000D6" },
+                    new BookItem { Id = 14, BookId = 8, LocationId = 2, ItemCode = "00000E4" },
+                    new BookItem { Id = 15, BookId = 8, LocationId = 1, ItemCode = "00000F2" },
+                    new BookItem { Id = 16, BookId = 8, LocationId = 4, ItemCode = "00000GZ" },
+                    new BookItem { Id = 17, BookId = 9, LocationId = 1, ItemCode = "00000HX" },
+                    new BookItem { Id = 18, BookId = 9, LocationId = 1, ItemCode = "00000JV" },
+                    new BookItem { Id = 19, BookId = 11, LocationId = 2, ItemCode = "00000KS" },
+                    new BookItem { Id = 20, BookId = 11, LocationId = 2, ItemCode = "00000MQ" },
+                    new BookItem { Id = 21, BookId = 11, LocationId = 3, ItemCode = "00000NN" },
+                    new BookItem { Id = 22, BookId = 11, LocationId = 4, ItemCode = "00000PK" },
+                    new BookItem { Id = 23, BookId = 12, LocationId = 2, ItemCode = "00000QH" },
+                    new BookItem { Id = 24, BookId = 12, LocationId = 1, ItemCode = "00000RF" }
                 );
             });
 
