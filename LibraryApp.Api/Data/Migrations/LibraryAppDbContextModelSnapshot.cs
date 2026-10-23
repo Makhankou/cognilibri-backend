@@ -142,22 +142,54 @@ namespace LibraryApp.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<int>("Copies")
-                        .HasColumnType("int");
-
                     b.Property<string>("CoverUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("EditionLanguage")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Format")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Isbn")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PublicationDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Publisher")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<double?>("Rating")
                         .HasColumnType("float");
 
                     b.Property<int>("RatingCount")
                         .HasColumnType("int");
+
+                    b.Property<string>("Series")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -166,6 +198,10 @@ namespace LibraryApp.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Isbn")
+                        .IsUnique()
+                        .HasFilter("[Isbn] IS NOT NULL");
+
                     b.ToTable("Books");
 
                     b.HasData(
@@ -173,9 +209,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 1,
                             Author = "Charles Petzold",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780470229057-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Mathematician Alan Turing invented an imaginary computer known as the Turing Machine; in an age before computers, he explored the concept of what it meant to be \"computable,\" creating the field of computability theory in the process, a foundation of present-day computer programming.\n\nThe book expands Turing's original 36-page paper with additional background chapters and extensive annotations; the author elaborates on and clarifies many of Turing's statements, making the original difficult-to-read document accessible to present day programmers, computer science majors, math geeks, and others.\n\nInterwoven into the narrative are the highlights of Turing's own life: his years at Cambridge and Princeton, his secret work in cryptanalysis during World War II, his involvement in seminal computer projects, his speculations about artificial intelligence, his arrest and prosecution for the crime of \"gross indecency,\" and his early death by apparent suicide at the age of 41.",
+                            Isbn = "9780470229057",
                             Rating = 4.2199999999999998,
                             RatingCount = 18,
                             Title = "The Annotated Turing: A Guided Tour Through Alan Turing's Historic Paper on Computability and the Turing Machine"
@@ -184,9 +221,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 2,
                             Author = "Robert Sedgewick, Kevin Wayne",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321573513-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "A survey of the most important algorithms and data structures in use today, from sorting and searching to graph processing and string algorithms, with implementations in Java.",
+                            Isbn = "9780321573513",
                             Rating = 4.2199999999999998,
                             RatingCount = 31,
                             Title = "Algorithms"
@@ -195,9 +233,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 3,
                             Author = "Andy Hunt, Dave Thomas",
-                            Copies = 0,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780201616224-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Practical advice for software developers on writing flexible, maintainable code, from personal responsibility and career growth to architecture, testing and automation.",
+                            Isbn = "9780201616224",
                             Rating = 4.2199999999999998,
                             RatingCount = 42,
                             Title = "The Pragmatic Programmer"
@@ -206,9 +245,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 4,
                             Author = "Steve Krug",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321965516-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "A short, illustrated guide to web and mobile usability: how to design pages people understand at a glance, and how to run simple usability tests on your own.",
+                            Isbn = "9780321965516",
                             Rating = 4.25,
                             RatingCount = 27,
                             Title = "Don't Make Me Think, Revisited"
@@ -217,9 +257,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 5,
                             Author = "Chip Heath, Dan Heath",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9781400064281-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Why some ideas survive and others die. The authors describe six principles (simplicity, unexpectedness, concreteness, credibility, emotions and stories) that make ideas memorable.",
+                            Isbn = "9781400064281",
                             Rating = 3.9500000000000002,
                             RatingCount = 12,
                             Title = "Made to Stick"
@@ -228,9 +269,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 6,
                             Author = "Aurélien Géron",
-                            Copies = 0,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9781492032649-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "A hands-on introduction to machine learning with Python, covering classic models with Scikit-Learn and deep neural networks with Keras and TensorFlow.",
+                            Isbn = "9781492032649",
                             Rating = 4.54,
                             RatingCount = 23,
                             Title = "Hands-on Machine Learning with Scikit-Learn, Keras, and TensorFlow"
@@ -239,7 +281,7 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 7,
                             Author = "Brian Clegg",
-                            Copies = 2,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "A short introduction to big data: how huge amounts of information are collected and analysed, and what that means for business, science and privacy.",
                             Rating = 3.1699999999999999,
                             RatingCount = 6,
@@ -249,9 +291,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 8,
                             Author = "Simon Singh",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780385495325-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "The history of codes and code-breaking, from ancient Egypt and Mary Queen of Scots to the Enigma machine, public-key cryptography and quantum cryptography.",
+                            Isbn = "9780385495325",
                             Rating = 4.0300000000000002,
                             RatingCount = 9,
                             Title = "The Code Book: The Science of Secrecy from Ancient Egypt to Quantum Cryptography"
@@ -260,9 +303,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 9,
                             Author = "Martin Fowler",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321127426-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "A catalogue of patterns for building enterprise applications, covering layering, domain logic, mapping objects to relational databases, web presentation and concurrency.",
+                            Isbn = "9780321127426",
                             Rating = 3.1699999999999999,
                             RatingCount = 14,
                             Title = "Patterns of Enterprise Application Architecture"
@@ -271,9 +315,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 10,
                             Author = "Nick Bostrom",
-                            Copies = 0,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780199678112-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "What happens when machines surpass humans in general intelligence? Nick Bostrom explores the paths that could lead to superintelligence, the dangers it could bring, and the strategies that might make its arrival survivable.",
+                            Isbn = "9780199678112",
                             Rating = 4.54,
                             RatingCount = 8,
                             Title = "Superintelligence: Paths, Dangers, Strategies"
@@ -282,9 +327,10 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 11,
                             Author = "Gayle Laakmann McDowell",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780984782857-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Interview preparation for software engineers: 150 programming questions with detailed solutions, plus advice on how technical interviews work and how to prepare for them.",
+                            Isbn = "9780984782857",
                             Rating = 3.9500000000000002,
                             RatingCount = 35,
                             Title = "Cracking the Coding Interview: 150 Programming Questions and Solutions"
@@ -293,11 +339,200 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 12,
                             Author = "Robert C. Martin",
-                            Copies = 2,
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.",
+                            Isbn = "9780132350884",
                             RatingCount = 0,
                             Title = "Clean Code"
+                        });
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.BookCover", b =>
+                {
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("BookId");
+
+                    b.ToTable("BookCovers");
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.BookItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("LocationId");
+
+                    b.ToTable("BookItems");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BookId = 1,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 2,
+                            BookId = 1,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            BookId = 1,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 4,
+                            BookId = 1,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 5,
+                            BookId = 1,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 6,
+                            BookId = 2,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 7,
+                            BookId = 2,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 8,
+                            BookId = 2,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 9,
+                            BookId = 4,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 10,
+                            BookId = 4,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 11,
+                            BookId = 5,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 12,
+                            BookId = 5,
+                            LocationId = 3
+                        },
+                        new
+                        {
+                            Id = 13,
+                            BookId = 7,
+                            LocationId = 4
+                        },
+                        new
+                        {
+                            Id = 14,
+                            BookId = 8,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 15,
+                            BookId = 8,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 16,
+                            BookId = 8,
+                            LocationId = 4
+                        },
+                        new
+                        {
+                            Id = 17,
+                            BookId = 9,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 18,
+                            BookId = 9,
+                            LocationId = 1
+                        },
+                        new
+                        {
+                            Id = 19,
+                            BookId = 11,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 20,
+                            BookId = 11,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 21,
+                            BookId = 11,
+                            LocationId = 3
+                        },
+                        new
+                        {
+                            Id = 22,
+                            BookId = 11,
+                            LocationId = 4
+                        },
+                        new
+                        {
+                            Id = 23,
+                            BookId = 12,
+                            LocationId = 2
+                        },
+                        new
+                        {
+                            Id = 24,
+                            BookId = 12,
+                            LocationId = 1
                         });
                 });
 
@@ -361,6 +596,10 @@ namespace LibraryApp.Api.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -495,6 +734,34 @@ namespace LibraryApp.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.BookCover", b =>
+                {
+                    b.HasOne("LibraryApp.Api.Data.Models.Book", null)
+                        .WithOne("Cover")
+                        .HasForeignKey("LibraryApp.Api.Data.Models.BookCover", "BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.BookItem", b =>
+                {
+                    b.HasOne("LibraryApp.Api.Data.Models.Book", "Book")
+                        .WithMany("Items")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LibraryApp.Api.Data.Models.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+
+                    b.Navigation("Location");
+                });
+
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistVote", b =>
                 {
                     b.HasOne("LibraryApp.Api.Data.Models.WishlistRequest", "WishlistRequest")
@@ -504,6 +771,13 @@ namespace LibraryApp.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("WishlistRequest");
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.Book", b =>
+                {
+                    b.Navigation("Cover");
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistRequest", b =>

@@ -21,7 +21,7 @@ namespace LibraryApp.Api.Services
                 .AsNoTracking()
                 .Where(l => !l.IsDeleted)
                 .OrderBy(l => l.Name)
-                .Select(l => new LocationDto(l.Id, l.Name))
+                .Select(l => new LocationDto(l.Id, l.Name, l.Address, _db.BookItems.Count(i => i.LocationId == l.Id)))
                 .ToListAsync(cancellationToken);
         }
 
@@ -37,7 +37,7 @@ namespace LibraryApp.Api.Services
                 return ServiceResult<LocationDto>.Failure(conflict);
             }
 
-            var location = new Location { Name = name };
+            var location = new Location { Name = name, Address = TrimToNull(request.Address) };
             _db.Locations.Add(location);
 
             try
@@ -57,7 +57,8 @@ namespace LibraryApp.Api.Services
                 throw;
             }
 
-            return ServiceResult<LocationDto>.Success(new LocationDto(location.Id, location.Name));
+            // A new office has no copies yet.
+            return ServiceResult<LocationDto>.Success(new LocationDto(location.Id, location.Name, location.Address, 0));
         }
 
         public async Task<ServiceResult<LocationDto>> UpdateAsync(
@@ -83,6 +84,7 @@ namespace LibraryApp.Api.Services
             }
 
             location.Name = name;
+            location.Address = TrimToNull(request.Address);
 
             try
             {
@@ -100,7 +102,10 @@ namespace LibraryApp.Api.Services
                 throw;
             }
 
-            return ServiceResult<LocationDto>.Success(new LocationDto(location.Id, location.Name));
+            var copiesCount = await _db.BookItems.CountAsync(i => i.LocationId == id, cancellationToken);
+
+            return ServiceResult<LocationDto>.Success(
+                new LocationDto(location.Id, location.Name, location.Address, copiesCount));
         }
 
         public async Task<ServiceResult> DeactivateAsync(int id, CancellationToken cancellationToken)
@@ -148,6 +153,11 @@ namespace LibraryApp.Api.Services
                 : $"A location named '{existing.Name}' already exists.";
 
             return new ServiceError(ServiceErrorType.Conflict, "Location already exists", detail);
+        }
+
+        private static string? TrimToNull(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static ServiceError NotFound(int id) => new(

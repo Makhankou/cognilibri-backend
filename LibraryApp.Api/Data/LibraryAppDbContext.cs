@@ -10,6 +10,8 @@ namespace LibraryApp.Api.Data
         public DbSet<Category> Categories { get; set; }
         public DbSet<Location> Locations { get; set; }
         public DbSet<Book> Books { get; set; }
+        public DbSet<BookItem> BookItems { get; set; }
+        public DbSet<BookCover> BookCovers { get; set; }
         public DbSet<WishlistRequest> WishlistRequests { get; set; }
         public DbSet<WishlistVote> WishlistVotes { get; set; }
 
@@ -46,6 +48,9 @@ namespace LibraryApp.Api.Data
                     .IsRequired()
                     .HasMaxLength(100);
 
+                entity.Property(location => location.Address)
+                    .HasMaxLength(200);
+
                 entity.HasIndex(location => location.Name)
                     .IsUnique();
 
@@ -57,8 +62,25 @@ namespace LibraryApp.Api.Data
                 );
             });
 
+            // HasData needs a fixed value; the books were first seeded on this day (PSF2F-40).
+            var seededAt = new DateTimeOffset(2026, 10, 12, 0, 0, 0, TimeSpan.Zero);
+
             modelBuilder.Entity<Book>(entity =>
             {
+                // Store the format as text ("Paperback") so it's readable in the database.
+                entity.Property(b => b.Format).HasConversion<string>().HasMaxLength(20);
+
+                // UTC (+00:00) by the ticket; SYSDATETIMEOFFSET() would use the server's time zone.
+                entity.Property(b => b.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+                // SQL Server only enforces this for non-null ISBNs (EF adds the filter).
+                entity.HasIndex(b => b.Isbn).IsUnique();
+
+                entity.HasOne(b => b.Cover)
+                    .WithOne()
+                    .HasForeignKey<BookCover>(c => c.BookId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
                 // Many-to-many: a book can be in several categories and a category
                 // can hold many books. The join table is named explicitly so the
                 // seed rows below can refer to its columns.
@@ -94,19 +116,69 @@ namespace LibraryApp.Api.Data
                         });
 
                 entity.HasData(
-                    new Book { Id = 1, Title = "The Annotated Turing: A Guided Tour Through Alan Turing's Historic Paper on Computability and the Turing Machine", Author = "Charles Petzold", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780470229057-L.jpg?default=false", Description = "Mathematician Alan Turing invented an imaginary computer known as the Turing Machine; in an age before computers, he explored the concept of what it meant to be \"computable,\" creating the field of computability theory in the process, a foundation of present-day computer programming.\n\nThe book expands Turing's original 36-page paper with additional background chapters and extensive annotations; the author elaborates on and clarifies many of Turing's statements, making the original difficult-to-read document accessible to present day programmers, computer science majors, math geeks, and others.\n\nInterwoven into the narrative are the highlights of Turing's own life: his years at Cambridge and Princeton, his secret work in cryptanalysis during World War II, his involvement in seminal computer projects, his speculations about artificial intelligence, his arrest and prosecution for the crime of \"gross indecency,\" and his early death by apparent suicide at the age of 41.", Rating = 4.22, RatingCount = 18, Copies = 2 },
-                    new Book { Id = 2, Title = "Algorithms", Author = "Robert Sedgewick, Kevin Wayne", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321573513-L.jpg?default=false", Description = "A survey of the most important algorithms and data structures in use today, from sorting and searching to graph processing and string algorithms, with implementations in Java.", Rating = 4.22, RatingCount = 31, Copies = 2 },
-                    new Book { Id = 3, Title = "The Pragmatic Programmer", Author = "Andy Hunt, Dave Thomas", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780201616224-L.jpg?default=false", Description = "Practical advice for software developers on writing flexible, maintainable code, from personal responsibility and career growth to architecture, testing and automation.", Rating = 4.22, RatingCount = 42, Copies = 0 },
-                    new Book { Id = 4, Title = "Don't Make Me Think, Revisited", Author = "Steve Krug", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321965516-L.jpg?default=false", Description = "A short, illustrated guide to web and mobile usability: how to design pages people understand at a glance, and how to run simple usability tests on your own.", Rating = 4.25, RatingCount = 27, Copies = 2 },
-                    new Book { Id = 5, Title = "Made to Stick", Author = "Chip Heath, Dan Heath", CoverUrl = "https://covers.openlibrary.org/b/isbn/9781400064281-L.jpg?default=false", Description = "Why some ideas survive and others die. The authors describe six principles (simplicity, unexpectedness, concreteness, credibility, emotions and stories) that make ideas memorable.", Rating = 3.95, RatingCount = 12, Copies = 2 },
-                    new Book { Id = 6, Title = "Hands-on Machine Learning with Scikit-Learn, Keras, and TensorFlow", Author = "Aurélien Géron", CoverUrl = "https://covers.openlibrary.org/b/isbn/9781492032649-L.jpg?default=false", Description = "A hands-on introduction to machine learning with Python, covering classic models with Scikit-Learn and deep neural networks with Keras and TensorFlow.", Rating = 4.54, RatingCount = 23, Copies = 0 },
-                    new Book { Id = 7, Title = "Big Data", Author = "Brian Clegg", CoverUrl = null, Description = "A short introduction to big data: how huge amounts of information are collected and analysed, and what that means for business, science and privacy.", Rating = 3.17, RatingCount = 6, Copies = 2 },
-                    new Book { Id = 8, Title = "The Code Book: The Science of Secrecy from Ancient Egypt to Quantum Cryptography", Author = "Simon Singh", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780385495325-L.jpg?default=false", Description = "The history of codes and code-breaking, from ancient Egypt and Mary Queen of Scots to the Enigma machine, public-key cryptography and quantum cryptography.", Rating = 4.03, RatingCount = 9, Copies = 2 },
-                    new Book { Id = 9, Title = "Patterns of Enterprise Application Architecture", Author = "Martin Fowler", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321127426-L.jpg?default=false", Description = "A catalogue of patterns for building enterprise applications, covering layering, domain logic, mapping objects to relational databases, web presentation and concurrency.", Rating = 3.17, RatingCount = 14, Copies = 2 },
-                    new Book { Id = 10, Title = "Superintelligence: Paths, Dangers, Strategies", Author = "Nick Bostrom", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780199678112-L.jpg?default=false", Description = "What happens when machines surpass humans in general intelligence? Nick Bostrom explores the paths that could lead to superintelligence, the dangers it could bring, and the strategies that might make its arrival survivable.", Rating = 4.54, RatingCount = 8, Copies = 0 },
-                    new Book { Id = 11, Title = "Cracking the Coding Interview: 150 Programming Questions and Solutions", Author = "Gayle Laakmann McDowell", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780984782857-L.jpg?default=false", Description = "Interview preparation for software engineers: 150 programming questions with detailed solutions, plus advice on how technical interviews work and how to prepare for them.", Rating = 3.95, RatingCount = 35, Copies = 2 },
-                    new Book { Id = 12, Title = "Clean Code", Author = "Robert C. Martin", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false", Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.", Rating = null, RatingCount = 0, Copies = 2 }
+                    new Book { Id = 1, Title = "The Annotated Turing: A Guided Tour Through Alan Turing's Historic Paper on Computability and the Turing Machine", Author = "Charles Petzold", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780470229057-L.jpg?default=false", Description = "Mathematician Alan Turing invented an imaginary computer known as the Turing Machine; in an age before computers, he explored the concept of what it meant to be \"computable,\" creating the field of computability theory in the process, a foundation of present-day computer programming.\n\nThe book expands Turing's original 36-page paper with additional background chapters and extensive annotations; the author elaborates on and clarifies many of Turing's statements, making the original difficult-to-read document accessible to present day programmers, computer science majors, math geeks, and others.\n\nInterwoven into the narrative are the highlights of Turing's own life: his years at Cambridge and Princeton, his secret work in cryptanalysis during World War II, his involvement in seminal computer projects, his speculations about artificial intelligence, his arrest and prosecution for the crime of \"gross indecency,\" and his early death by apparent suicide at the age of 41.", Isbn = "9780470229057", Rating = 4.22, RatingCount = 18, CreatedAt = seededAt },
+                    new Book { Id = 2, Title = "Algorithms", Author = "Robert Sedgewick, Kevin Wayne", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321573513-L.jpg?default=false", Description = "A survey of the most important algorithms and data structures in use today, from sorting and searching to graph processing and string algorithms, with implementations in Java.", Isbn = "9780321573513", Rating = 4.22, RatingCount = 31, CreatedAt = seededAt },
+                    new Book { Id = 3, Title = "The Pragmatic Programmer", Author = "Andy Hunt, Dave Thomas", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780201616224-L.jpg?default=false", Description = "Practical advice for software developers on writing flexible, maintainable code, from personal responsibility and career growth to architecture, testing and automation.", Isbn = "9780201616224", Rating = 4.22, RatingCount = 42, CreatedAt = seededAt },
+                    new Book { Id = 4, Title = "Don't Make Me Think, Revisited", Author = "Steve Krug", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321965516-L.jpg?default=false", Description = "A short, illustrated guide to web and mobile usability: how to design pages people understand at a glance, and how to run simple usability tests on your own.", Isbn = "9780321965516", Rating = 4.25, RatingCount = 27, CreatedAt = seededAt },
+                    new Book { Id = 5, Title = "Made to Stick", Author = "Chip Heath, Dan Heath", CoverUrl = "https://covers.openlibrary.org/b/isbn/9781400064281-L.jpg?default=false", Description = "Why some ideas survive and others die. The authors describe six principles (simplicity, unexpectedness, concreteness, credibility, emotions and stories) that make ideas memorable.", Isbn = "9781400064281", Rating = 3.95, RatingCount = 12, CreatedAt = seededAt },
+                    new Book { Id = 6, Title = "Hands-on Machine Learning with Scikit-Learn, Keras, and TensorFlow", Author = "Aurélien Géron", CoverUrl = "https://covers.openlibrary.org/b/isbn/9781492032649-L.jpg?default=false", Description = "A hands-on introduction to machine learning with Python, covering classic models with Scikit-Learn and deep neural networks with Keras and TensorFlow.", Isbn = "9781492032649", Rating = 4.54, RatingCount = 23, CreatedAt = seededAt },
+                    new Book { Id = 7, Title = "Big Data", Author = "Brian Clegg", CoverUrl = null, Description = "A short introduction to big data: how huge amounts of information are collected and analysed, and what that means for business, science and privacy.", Rating = 3.17, RatingCount = 6, CreatedAt = seededAt },
+                    new Book { Id = 8, Title = "The Code Book: The Science of Secrecy from Ancient Egypt to Quantum Cryptography", Author = "Simon Singh", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780385495325-L.jpg?default=false", Description = "The history of codes and code-breaking, from ancient Egypt and Mary Queen of Scots to the Enigma machine, public-key cryptography and quantum cryptography.", Isbn = "9780385495325", Rating = 4.03, RatingCount = 9, CreatedAt = seededAt },
+                    new Book { Id = 9, Title = "Patterns of Enterprise Application Architecture", Author = "Martin Fowler", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321127426-L.jpg?default=false", Description = "A catalogue of patterns for building enterprise applications, covering layering, domain logic, mapping objects to relational databases, web presentation and concurrency.", Isbn = "9780321127426", Rating = 3.17, RatingCount = 14, CreatedAt = seededAt },
+                    new Book { Id = 10, Title = "Superintelligence: Paths, Dangers, Strategies", Author = "Nick Bostrom", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780199678112-L.jpg?default=false", Description = "What happens when machines surpass humans in general intelligence? Nick Bostrom explores the paths that could lead to superintelligence, the dangers it could bring, and the strategies that might make its arrival survivable.", Isbn = "9780199678112", Rating = 4.54, RatingCount = 8, CreatedAt = seededAt },
+                    new Book { Id = 11, Title = "Cracking the Coding Interview: 150 Programming Questions and Solutions", Author = "Gayle Laakmann McDowell", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780984782857-L.jpg?default=false", Description = "Interview preparation for software engineers: 150 programming questions with detailed solutions, plus advice on how technical interviews work and how to prepare for them.", Isbn = "9780984782857", Rating = 3.95, RatingCount = 35, CreatedAt = seededAt },
+                    new Book { Id = 12, Title = "Clean Code", Author = "Robert C. Martin", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false", Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.", Isbn = "9780132350884", Rating = null, RatingCount = 0, CreatedAt = seededAt }
                 );
+            });
+
+            modelBuilder.Entity<BookItem>(entity =>
+            {
+                entity.HasOne(i => i.Book)
+                    .WithMany(b => b.Items)
+                    .HasForeignKey(i => i.BookId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                // Locations are soft-deleted, so a hard delete must not take copies with it.
+                entity.HasOne(i => i.Location)
+                    .WithMany()
+                    .HasForeignKey(i => i.LocationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Spread over several locations so per-location counts can be checked.
+                // Books 3, 6 and 10 have no copies, so they show as unavailable.
+                entity.HasData(
+                    new BookItem { Id = 1, BookId = 1, LocationId = 2 },
+                    new BookItem { Id = 2, BookId = 1, LocationId = 2 },
+                    new BookItem { Id = 3, BookId = 1, LocationId = 2 },
+                    new BookItem { Id = 4, BookId = 1, LocationId = 1 },
+                    new BookItem { Id = 5, BookId = 1, LocationId = 1 },
+                    new BookItem { Id = 6, BookId = 2, LocationId = 1 },
+                    new BookItem { Id = 7, BookId = 2, LocationId = 1 },
+                    new BookItem { Id = 8, BookId = 2, LocationId = 2 },
+                    new BookItem { Id = 9, BookId = 4, LocationId = 2 },
+                    new BookItem { Id = 10, BookId = 4, LocationId = 2 },
+                    new BookItem { Id = 11, BookId = 5, LocationId = 1 },
+                    new BookItem { Id = 12, BookId = 5, LocationId = 3 },
+                    new BookItem { Id = 13, BookId = 7, LocationId = 4 },
+                    new BookItem { Id = 14, BookId = 8, LocationId = 2 },
+                    new BookItem { Id = 15, BookId = 8, LocationId = 1 },
+                    new BookItem { Id = 16, BookId = 8, LocationId = 4 },
+                    new BookItem { Id = 17, BookId = 9, LocationId = 1 },
+                    new BookItem { Id = 18, BookId = 9, LocationId = 1 },
+                    new BookItem { Id = 19, BookId = 11, LocationId = 2 },
+                    new BookItem { Id = 20, BookId = 11, LocationId = 2 },
+                    new BookItem { Id = 21, BookId = 11, LocationId = 3 },
+                    new BookItem { Id = 22, BookId = 11, LocationId = 4 },
+                    new BookItem { Id = 23, BookId = 12, LocationId = 2 },
+                    new BookItem { Id = 24, BookId = 12, LocationId = 1 }
+                );
+            });
+
+            modelBuilder.Entity<BookCover>(entity =>
+            {
+                entity.HasKey(c => c.BookId);
+                entity.Property(c => c.Content).IsRequired();
+                entity.Property(c => c.ContentType).IsRequired().HasMaxLength(50);
             });
 
             modelBuilder.Entity<WishlistRequest>(entity =>
