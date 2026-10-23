@@ -22,6 +22,30 @@ namespace LibraryApp.Api.Services
             return $"{code[..3]}-{code[3..]}";
         }
 
+        // A typed code ("k7m-2x9r") in stored form ("K7M2X9R"), or null when it
+        // isn't 7 characters of the alphabet. Like Crockford decoding, it reads
+        // I and L as 1 and O as 0, the characters people mistype them for.
+        public static string? Normalize(string input)
+        {
+            var code = input
+                .Replace("-", "")
+                .Replace(" ", "")
+                .ToUpperInvariant()
+                .Replace('I', '1')
+                .Replace('L', '1')
+                .Replace('O', '0');
+
+            return code.Length == BodyLength + 1 && code.All(Alphabet.Contains)
+                ? code
+                : null;
+        }
+
+        // For a code from Normalize.
+        public static bool HasValidCheckCharacter(string code)
+        {
+            return code[^1] == CheckCharacter(code[..^1]);
+        }
+
         // Luhn mod 32: catches any single mistyped character and most swaps of
         // two neighbours. The migration AddBookItemCode computes the same in SQL.
         private static char CheckCharacter(string body)

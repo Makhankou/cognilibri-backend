@@ -675,6 +675,42 @@ namespace LibraryApp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.Reservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookItemId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("PlannedReturnDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookItemId")
+                        .IsUnique()
+                        .HasFilter("[ReturnedAt] IS NULL");
+
+                    b.ToTable("Reservations");
+                });
+
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -789,6 +825,17 @@ namespace LibraryApp.Api.Data.Migrations
                     b.Navigation("Book");
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.Reservation", b =>
+                {
+                    b.HasOne("LibraryApp.Api.Data.Models.BookItem", "BookItem")
+                        .WithMany()
+                        .HasForeignKey("BookItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BookItem");
                 });
 
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistVote", b =>
