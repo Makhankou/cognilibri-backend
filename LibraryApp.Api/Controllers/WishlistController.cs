@@ -38,7 +38,7 @@ namespace LibraryApp.Api.Controllers
 
             return result.IsSuccess
                 ? Ok(result.Value)
-                : ToSimpleProblem(result.Error);
+                : ToProblem(result.Error);
         }
 
         [HttpPost]
@@ -50,10 +50,6 @@ namespace LibraryApp.Api.Controllers
             [FromBody] CreateWishlistRequest request,
             CancellationToken cancellationToken)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
 
             var userId = User.GetObjectId();
             if (string.IsNullOrEmpty(userId))
@@ -61,52 +57,14 @@ namespace LibraryApp.Api.Controllers
                 return Unauthorized();
             }
 
-            if (!string.IsNullOrWhiteSpace(request.Isbn))
+            var result = await _wishlist.CreateWishlistRequestAsync(request, userId, cancellationToken);
+
+            if (!result.IsSuccess)
             {
-                var cleanIsbn = request.Isbn.Replace("-", "").Replace(" ", "").ToLowerInvariant();
-
-                var duplicateExists = await _db.WishlistRequests
-                    .AnyAsync(r => r.RequestedByUserId == userId &&
-                                   r.Status == WishlistRequestStatus.Open &&
-                                   r.Isbn != null &&
-                                   r.Isbn.Replace("-", "").Replace(" ", "").ToLower() == cleanIsbn,
-                              cancellationToken);
-
-                if (duplicateExists)
-                {
-                    return Conflict(new ProblemDetails
-                    {
-                        Status = StatusCodes.Status409Conflict,
-                        Title = "Already in the Wishlist",
-                        Detail = $"A book with ISBN '{request.Isbn}' already exists in your wishlist."
-                    });
-                }
+                return ToProblem(result.Error);
             }
 
-            var newRequest = new WishlistRequest
-            {
-                Title = request.Title.Trim(),
-                Author = request.Author.Trim(),
-                Isbn = request.Isbn?.Trim(),
-                Status = WishlistRequestStatus.Open,
-                RequestedAt = DateTimeOffset.UtcNow,
-                RequestedByUserId = userId
-            };
-
-            _db.WishlistRequests.Add(newRequest);
-            await _db.SaveChangesAsync(cancellationToken);
-
-            var createdDto = new WishlistItemDto(
-                newRequest.Id,
-                newRequest.Title,
-                newRequest.Author,
-                newRequest.CoverUrl,
-                VoteCount: 0,
-                HasVoted: false,
-                newRequest.RequestedAt
-            );
-
-            return CreatedAtAction(nameof(GetWishlist), new { id = newRequest.Id }, createdDto);
+            return CreatedAtAction(nameof(GetWishlist), new { id = result.Value!.Id }, result.Value);
         }
     }
 }

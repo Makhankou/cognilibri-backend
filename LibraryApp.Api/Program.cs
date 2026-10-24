@@ -1,5 +1,6 @@
 using LibraryApp.Api.Authentication;
 using LibraryApp.Api.Data;
+using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;

@@ -4,19 +4,33 @@ namespace LibraryApp.Api.Dtos;
 
 public record CreateWishlistRequest(
     [Required(ErrorMessage = "Title is required.")]
-    [StringLength(200, ErrorMessage = "Title cannot be longer than 200 characters.")]
+    [StringLength(200, ErrorMessage = "Title cannot exceed 200 characters.")]
     string Title,
 
     [Required(ErrorMessage = "Author is required.")]
-    [StringLength(100, ErrorMessage = "Author cannot be longer than 100 characters.")]
+    [StringLength(100, ErrorMessage = "Author cannot exceed 100 characters.")]
     string Author,
 
-    [RegularExpression(@"^(?:ISBN(?:-13)?:?)(?=[0-9]{13}$|(?=(?:[0-9]+[-\s]){4})[-\s0-9]{17}$)97[89][-\s]?[0-9]{1,5}[-\s]?[0-9]+[-\s]?[0-9]+[-\s]?[0-9X]$|^(?:ISBN(?:-10)?:?)(?=[0-9X]{10}$|(?=(?:[0-9]+[-\s]){3})[-\s0-9X]{13}$)[0-9]{1,5}[-\s]?[0-9]+[-\s]?[0-9]+[-\s]?[0-9X]$",
-        ErrorMessage = "Invalid ISBN format. Please provide a valid ISBN-10 or ISBN-13.")]
+    // ISBN jest teraz w pełni opcjonalny, a regex akceptuje formaty z prefiksem lub bez
+    [StringLength(50, ErrorMessage = "ISBN cannot exceed 50 characters.")]
+    [RegularExpression(@"^(?:(?:ISBN(?:-10)?:?\s*)?[0-9X]{10}|(?:ISBN(?:-13)?:?\s*)?[0-9]{13}|(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X])$",
+        ErrorMessage = "Invalid ISBN format. Must be a valid ISBN-10 or ISBN-13.")]
     string? Isbn,
 
-    [StringLength(1000, ErrorMessage = "Notes cannot be longer than 1000 characters.")]
+    [StringLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
     string? Notes,
 
-    DateOnly? PublicationDate
+    string? PublicationDate
+);
+
+public record WishlistResponseDto(
+    int Id,
+    string Title,
+    string Author,
+    string? Isbn,
+    string? Notes,
+    string? PublicationDate,
+    string Status,
+    DateTimeOffset RequestedAt,
+    string RequestedByUserId
 );

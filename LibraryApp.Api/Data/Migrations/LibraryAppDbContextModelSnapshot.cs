@@ -341,7 +341,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Robert C. Martin",
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.",
+                            Description = "Principles, practices and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.",
                             Isbn = "9780132350884",
                             RatingCount = 0,
                             Title = "Clean Code"
@@ -661,7 +661,8 @@ namespace LibraryApp.Api.Data.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Isbn")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTimeOffset>("RequestedAt")
                         .ValueGeneratedOnAdd()
