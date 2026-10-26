@@ -9,5 +9,7 @@ namespace LibraryApp.Api.Data.Models
         public Book Book { get; set; } = null!;
         public int LocationId { get; set; }
         public Location Location { get; set; } = null!;
+        // Stored without the hyphen ("K7M2X9R"). Set once on create, never changed.
+        public string ItemCode { get; set; } = string.Empty;
     }
 }

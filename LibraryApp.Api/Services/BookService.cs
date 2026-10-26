@@ -139,7 +139,16 @@ namespace LibraryApp.Api.Services
                     _db.Locations
                         .Where(l => !l.IsDeleted)
                         .OrderBy(l => l.Name)
-                        .Select(l => new LocationCopiesDto(l.Id, l.Name, l.Address, b.Items.Count(i => i.LocationId == l.Id)))
+                        .Select(l => new LocationCopiesDto(
+                            l.Id,
+                            l.Name,
+                            l.Address,
+                            b.Items.Count(i => i.LocationId == l.Id),
+                            b.Items
+                                .Where(i => i.LocationId == l.Id)
+                                .OrderBy(i => i.ItemCode)
+                                .Select(i => ItemCode.Format(i.ItemCode))
+                                .ToList()))
                         .ToList()
                 ))
                 .FirstOrDefaultAsync(cancellationToken);
@@ -233,6 +242,8 @@ namespace LibraryApp.Api.Services
                 return ServiceResult<BookDetailsDto>.Failure(DuplicateIsbn());
             }
 
+            var itemCodes = await GenerateItemCodesAsync(copies.Sum(c => c.Count), cancellationToken);
+
             var book = new Book
             {
                 Title = request.Title.Trim(),
@@ -248,9 +259,10 @@ namespace LibraryApp.Api.Services
                 CreatedByUserId = userId,
                 Categories = categories,
                 Cover = cover,
-                // One row per physical copy.
+                // One row per physical copy, each with its own code.
                 Items = copies
-                    .SelectMany(c => Enumerable.Range(0, c.Count).Select(_ => new BookItem { LocationId = c.LocationId }))
+                    .SelectMany(c => Enumerable.Repeat(c.LocationId, c.Count))
+                    .Select((locationId, index) => new BookItem { LocationId = locationId, ItemCode = itemCodes[index] })
                     .ToList()
             };
 
@@ -299,6 +311,23 @@ namespace LibraryApp.Api.Services
         private Task<bool> IsbnExistsAsync(string isbn, CancellationToken cancellationToken)
         {
             return _db.Books.AnyAsync(b => b.Isbn == isbn, cancellationToken);
+        }
+
+        // Random codes can repeat (about 1 in a billion per copy), so a batch with a
+        // repeat or a code already in use is drawn again. The unique index on
+        // ItemCode still guards two registrations saving the same code at once.
+        private async Task<List<string>> GenerateItemCodesAsync(int count, CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                var codes = Enumerable.Range(0, count).Select(_ => ItemCode.Generate()).ToList();
+
+                if (codes.Distinct().Count() == count
+                    && !await _db.BookItems.AnyAsync(i => codes.Contains(i.ItemCode), cancellationToken))
+                {
+                    return codes;
+                }
+            }
         }
 
         // Returns the ISBN without hyphens and spaces (ISBN-10 may end in X), or
