@@ -14,6 +14,7 @@ namespace LibraryApp.Api.Data
         public DbSet<BookCover> BookCovers { get; set; }
         public DbSet<WishlistRequest> WishlistRequests { get; set; }
         public DbSet<WishlistVote> WishlistVotes { get; set; }
+        public DbSet<Reservation> Reservations { get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
@@ -218,6 +219,26 @@ namespace LibraryApp.Api.Data
 
                 // One vote per user per request.
                 entity.HasIndex(v => new { v.WishlistRequestId, v.UserId }).IsUnique();
+            });
+
+            modelBuilder.Entity<Reservation>(entity =>
+            {
+                entity.Property(r => r.UserId).IsRequired().HasMaxLength(200);
+                // UTC, like Book.CreatedAt.
+                entity.Property(r => r.ReservedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+                // Reservations are the copy's history, so a copy with any can't be deleted.
+                entity.HasOne(r => r.BookItem)
+                    .WithMany()
+                    .HasForeignKey(r => r.BookItemId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // At most one active reservation per copy. This is what makes a
+                // reservation atomic: of two requests racing for the same copy,
+                // the database lets only one insert through.
+                entity.HasIndex(r => r.BookItemId)
+                    .IsUnique()
+                    .HasFilter("[ReturnedAt] IS NULL");
             });
         }
     }
