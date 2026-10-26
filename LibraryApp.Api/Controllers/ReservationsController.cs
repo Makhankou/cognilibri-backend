@@ -28,10 +28,6 @@ namespace LibraryApp.Api.Controllers
         {
             // The Entra object id: stable per user, unlike the email or display name.
             var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
-            {
-                return Unauthorized();
-            }
 
             var result = await _reservations.CreateAsync(request, userId, cancellationToken);
 
