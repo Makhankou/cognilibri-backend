@@ -47,8 +47,9 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
-        // Admin-only once roles exist (PSF2F-59); like Categories and Locations,
-        // any signed-in user can call it until then.
+        // Only admins can add books to the library (PSF2F-59).
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPost("/api/books")]
         [ProducesResponseType<BookDetailsDto>(StatusCodes.Status201Created)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
