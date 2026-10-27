@@ -1,6 +1,7 @@
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LibraryApp.Api.Controllers
 {
@@ -20,6 +21,8 @@ namespace LibraryApp.Api.Controllers
             return Ok(await _locations.GetAllAsync(cancellationToken));
         }
 
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPost]
         [ProducesResponseType<LocationDto>(StatusCodes.Status201Created)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -35,6 +38,8 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPut("{id:int}")]
         [ProducesResponseType<LocationDto>(StatusCodes.Status200OK)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -52,6 +57,8 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
