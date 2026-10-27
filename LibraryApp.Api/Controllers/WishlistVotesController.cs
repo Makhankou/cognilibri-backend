@@ -19,7 +19,7 @@ namespace LibraryApp.Api.Controllers
             _wishlistVoteService = wishlistVoteService;
         }
 
-        [HttpPost("{id:guid}/vote")]
+        [HttpPost("{id:int}/vote")]
         [Authorize]
         [ProducesResponseType(typeof(WishlistVoteResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
