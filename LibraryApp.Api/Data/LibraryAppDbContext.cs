@@ -127,7 +127,7 @@ namespace LibraryApp.Api.Data
                     new Book { Id = 9, Title = "Patterns of Enterprise Application Architecture", Author = "Martin Fowler", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780321127426-L.jpg?default=false", Description = "A catalogue of patterns for building enterprise applications, covering layering, domain logic, mapping objects to relational databases, web presentation and concurrency.", Isbn = "9780321127426", Rating = 3.17, RatingCount = 14, CreatedAt = seededAt },
                     new Book { Id = 10, Title = "Superintelligence: Paths, Dangers, Strategies", Author = "Nick Bostrom", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780199678112-L.jpg?default=false", Description = "What happens when machines surpass humans in general intelligence? Nick Bostrom explores the paths that could lead to superintelligence, the dangers it could bring, and the strategies that might make its arrival survivable.", Isbn = "9780199678112", Rating = 4.54, RatingCount = 8, CreatedAt = seededAt },
                     new Book { Id = 11, Title = "Cracking the Coding Interview: 150 Programming Questions and Solutions", Author = "Gayle Laakmann McDowell", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780984782857-L.jpg?default=false", Description = "Interview preparation for software engineers: 150 programming questions with detailed solutions, plus advice on how technical interviews work and how to prepare for them.", Isbn = "9780984782857", Rating = 3.95, RatingCount = 35, CreatedAt = seededAt },
-                    new Book { Id = 12, Title = "Clean Code", Author = "Robert C. Martin", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false", Description = "Principles, practices and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.", Isbn = "9780132350884", Rating = null, RatingCount = 0, CreatedAt = seededAt }
+                    new Book { Id = 12, Title = "Clean Code", Author = "Robert C. Martin", CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false", Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.", Isbn = "9780132350884", Rating = null, RatingCount = 0, CreatedAt = seededAt }
                 );
             });
 
@@ -196,9 +196,9 @@ namespace LibraryApp.Api.Data
                 entity.Property(r => r.Author).IsRequired().HasMaxLength(100);
                 entity.Property(r => r.CoverUrl).HasMaxLength(500);
                 entity.Property(r => r.RequestedByUserId).IsRequired().HasMaxLength(200);
-                
+
                 // Limit ISBN value to 50 characters, which is enough for ISBN-13 with hyphens and spaces.
-                entity.Property(r => r.Isbn).HasMaxLength(50); 
+                entity.Property(r => r.Isbn).HasMaxLength(50);
 
                 // Store the status as text ("Open", "Ordered"...) so it's readable in the database.
                 entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);

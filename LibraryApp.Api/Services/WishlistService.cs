@@ -30,9 +30,8 @@ namespace LibraryApp.Api.Services
                     "Invalid pagination parameters",
                     $"Page must be at least 1 and pageSize must be between 1 and {MaxPageSize}."));
             }
-			
-			// Sorting happens in the database, before Skip/Take, with Id as the final tiebreaker.
-            var normalizedSort = sort.Trim().ToLowerInvariant();
+
+            var normalizedSort = (sort ?? "recommended").Trim().ToLowerInvariant();
             if (!AllowedSorts.Contains(normalizedSort))
             {
                 return ServiceResult<PagedResultDto<WishlistItemDto>>.Failure(new ServiceError(
@@ -68,6 +67,7 @@ namespace LibraryApp.Api.Services
                 HasVoted = r.Votes.Any(v => v.UserId == userId)
             });
 
+            // Sorting happens in the database, before Skip/Take, with Id as the final tiebreaker.
             var sorted = normalizedSort switch
             {
                 "title" => rows.OrderBy(x => x.Title.ToLower()).ThenBy(x => x.Id),
@@ -120,7 +120,7 @@ namespace LibraryApp.Api.Services
             {
                 Title = request.Title.Trim(),
                 Author = request.Author.Trim(),
-                Isbn = request.Isbn?.Trim(),
+                Isbn = string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim(),
                 CoverUrl = null,
                 Status = WishlistRequestStatus.Open,
                 RequestedAt = DateTimeOffset.UtcNow,
