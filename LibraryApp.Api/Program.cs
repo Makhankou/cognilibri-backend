@@ -1,3 +1,4 @@
+using LibraryApp.Api.Controllers;
 using LibraryApp.Api.Authentication;
 using LibraryApp.Api.Data;
 using LibraryApp.Api.Services;
@@ -57,6 +58,9 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
+
+    // Only users with the Entra app role "Admin" (the "roles" claim in the token).
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 });
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi

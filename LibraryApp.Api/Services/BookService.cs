@@ -93,8 +93,12 @@ namespace LibraryApp.Api.Services
                     b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
                     b.RatingCount > 0 ? b.Rating : null,
                     b.RatingCount,
+                    // Available while a copy at an active location has no active reservation.
                     // Copies at a deleted location can't be borrowed.
-                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
+                    b.Items.Any(i => !i.Location.IsDeleted
+                        && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null))
+                        ? "Available"
+                        : "Unavailable",
                     b.Categories
                         .Select(c => c.Id)
                         .OrderBy(id => id)
@@ -123,7 +127,10 @@ namespace LibraryApp.Api.Services
                     b.RatingCount > 0 ? b.Rating : null,
                     b.RatingCount,
                     // Same rule as the catalog, so the card and the page agree.
-                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
+                    b.Items.Any(i => !i.Location.IsDeleted
+                        && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null))
+                        ? "Available"
+                        : "Unavailable",
                     b.Description,
                     b.Categories
                         .OrderBy(c => c.Name)
@@ -139,7 +146,19 @@ namespace LibraryApp.Api.Services
                     _db.Locations
                         .Where(l => !l.IsDeleted)
                         .OrderBy(l => l.Name)
-                        .Select(l => new LocationCopiesDto(l.Id, l.Name, l.Address, b.Items.Count(i => i.LocationId == l.Id)))
+                        .Select(l => new LocationCopiesDto(
+                            l.Id,
+                            l.Name,
+                            l.Address,
+                            // Counted from the rows, never stored: a reservation takes a
+                            // copy out, and its return (ReturnedAt) puts it back.
+                            b.Items.Count(i => i.LocationId == l.Id
+                                && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null)),
+                            b.Items
+                                .Where(i => i.LocationId == l.Id)
+                                .OrderBy(i => i.ItemCode)
+                                .Select(i => ItemCode.Format(i.ItemCode))
+                                .ToList()))
                         .ToList()
                 ))
                 .FirstOrDefaultAsync(cancellationToken);
@@ -233,6 +252,8 @@ namespace LibraryApp.Api.Services
                 return ServiceResult<BookDetailsDto>.Failure(DuplicateIsbn());
             }
 
+            var itemCodes = await GenerateItemCodesAsync(copies.Sum(c => c.Count), cancellationToken);
+
             var book = new Book
             {
                 Title = request.Title.Trim(),
@@ -248,9 +269,10 @@ namespace LibraryApp.Api.Services
                 CreatedByUserId = userId,
                 Categories = categories,
                 Cover = cover,
-                // One row per physical copy.
+                // One row per physical copy, each with its own code.
                 Items = copies
-                    .SelectMany(c => Enumerable.Range(0, c.Count).Select(_ => new BookItem { LocationId = c.LocationId }))
+                    .SelectMany(c => Enumerable.Repeat(c.LocationId, c.Count))
+                    .Select((locationId, index) => new BookItem { LocationId = locationId, ItemCode = itemCodes[index] })
                     .ToList()
             };
 
@@ -299,6 +321,23 @@ namespace LibraryApp.Api.Services
         private Task<bool> IsbnExistsAsync(string isbn, CancellationToken cancellationToken)
         {
             return _db.Books.AnyAsync(b => b.Isbn == isbn, cancellationToken);
+        }
+
+        // Random codes can repeat (about 1 in a billion per copy), so a batch with a
+        // repeat or a code already in use is drawn again. The unique index on
+        // ItemCode still guards two registrations saving the same code at once.
+        private async Task<List<string>> GenerateItemCodesAsync(int count, CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                var codes = Enumerable.Range(0, count).Select(_ => ItemCode.Generate()).ToList();
+
+                if (codes.Distinct().Count() == count
+                    && !await _db.BookItems.AnyAsync(i => codes.Contains(i.ItemCode), cancellationToken))
+                {
+                    return codes;
+                }
+            }
         }
 
         // Returns the ISBN without hyphens and spaces (ISBN-10 may end in X), or
