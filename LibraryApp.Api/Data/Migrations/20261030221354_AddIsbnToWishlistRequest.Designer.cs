@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace LibraryApp.Api.Data.Migrations
 {
     [DbContext(typeof(LibraryAppDbContext))]
-    [Migration("20261023222422_AddIsbnToWishlistRequest")]
+    [Migration("20261030221354_AddIsbnToWishlistRequest")]
     partial class AddIsbnToWishlistRequest
     {
         /// <inheritdoc />
@@ -344,7 +344,7 @@ namespace LibraryApp.Api.Data.Migrations
                             Author = "Robert C. Martin",
                             CoverUrl = "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg?default=false",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Principles, practices and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.",
+                            Description = "Principles, patterns and practices for writing clean code, illustrated with case studies that turn messy code into readable, maintainable code.",
                             Isbn = "9780132350884",
                             RatingCount = 0,
                             Title = "Clean Code"
@@ -381,12 +381,20 @@ namespace LibraryApp.Api.Data.Migrations
                     b.Property<int>("BookId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
                     b.Property<int>("LocationId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("BookId");
+
+                    b.HasIndex("ItemCode")
+                        .IsUnique();
 
                     b.HasIndex("LocationId");
 
@@ -397,144 +405,168 @@ namespace LibraryApp.Api.Data.Migrations
                         {
                             Id = 1,
                             BookId = 1,
+                            ItemCode = "000001Y",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 2,
                             BookId = 1,
+                            ItemCode = "000002W",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 3,
                             BookId = 1,
+                            ItemCode = "000003T",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 4,
                             BookId = 1,
+                            ItemCode = "000004R",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 5,
                             BookId = 1,
+                            ItemCode = "000005P",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 6,
                             BookId = 2,
+                            ItemCode = "000006M",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 7,
                             BookId = 2,
+                            ItemCode = "000007J",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 8,
                             BookId = 2,
+                            ItemCode = "000008G",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 9,
                             BookId = 4,
+                            ItemCode = "000009E",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 10,
                             BookId = 4,
+                            ItemCode = "00000AC",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 11,
                             BookId = 5,
+                            ItemCode = "00000BA",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 12,
                             BookId = 5,
+                            ItemCode = "00000C8",
                             LocationId = 3
                         },
                         new
                         {
                             Id = 13,
                             BookId = 7,
+                            ItemCode = "00000D6",
                             LocationId = 4
                         },
                         new
                         {
                             Id = 14,
                             BookId = 8,
+                            ItemCode = "00000E4",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 15,
                             BookId = 8,
+                            ItemCode = "00000F2",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 16,
                             BookId = 8,
+                            ItemCode = "00000GZ",
                             LocationId = 4
                         },
                         new
                         {
                             Id = 17,
                             BookId = 9,
+                            ItemCode = "00000HX",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 18,
                             BookId = 9,
+                            ItemCode = "00000JV",
                             LocationId = 1
                         },
                         new
                         {
                             Id = 19,
                             BookId = 11,
+                            ItemCode = "00000KS",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 20,
                             BookId = 11,
+                            ItemCode = "00000MQ",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 21,
                             BookId = 11,
+                            ItemCode = "00000NN",
                             LocationId = 3
                         },
                         new
                         {
                             Id = 22,
                             BookId = 11,
+                            ItemCode = "00000PK",
                             LocationId = 4
                         },
                         new
                         {
                             Id = 23,
                             BookId = 12,
+                            ItemCode = "00000QH",
                             LocationId = 2
                         },
                         new
                         {
                             Id = 24,
                             BookId = 12,
+                            ItemCode = "00000RF",
                             LocationId = 1
                         });
                 });
@@ -644,6 +676,42 @@ namespace LibraryApp.Api.Data.Migrations
                             IsDeleted = false,
                             Name = "Warsaw"
                         });
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.Reservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookItemId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("PlannedReturnDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookItemId")
+                        .IsUnique()
+                        .HasFilter("[ReturnedAt] IS NULL");
+
+                    b.ToTable("Reservations");
                 });
 
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistRequest", b =>
@@ -764,6 +832,17 @@ namespace LibraryApp.Api.Data.Migrations
                     b.Navigation("Book");
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.Reservation", b =>
+                {
+                    b.HasOne("LibraryApp.Api.Data.Models.BookItem", "BookItem")
+                        .WithMany()
+                        .HasForeignKey("BookItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BookItem");
                 });
 
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistVote", b =>
