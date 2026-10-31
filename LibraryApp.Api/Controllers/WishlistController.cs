@@ -38,7 +38,7 @@ namespace LibraryApp.Api.Controllers
 
             return result.IsSuccess
                 ? Ok(result.Value)
-                : ToProblem(result.Error);
+                : ToSimpleProblem(result.Error);
         }
 
         [HttpPost]
@@ -50,7 +50,6 @@ namespace LibraryApp.Api.Controllers
             [FromBody] CreateWishlistRequest request,
             CancellationToken cancellationToken)
         {
-
             var userId = User.GetObjectId();
             if (string.IsNullOrEmpty(userId))
             {

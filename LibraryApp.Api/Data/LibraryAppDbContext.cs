@@ -1,10 +1,12 @@
 ﻿using LibraryApp.Api.Data.Models;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace LibraryApp.Api.Data
 {
     public class LibraryAppDbContext : DbContext
     {
+
         public DbSet<Category> Categories { get; set; }
         public DbSet<Location> Locations { get; set; }
         public DbSet<Book> Books { get; set; }
@@ -92,7 +94,6 @@ namespace LibraryApp.Api.Data
                         j =>
                         {
                             j.HasKey("BookId", "CategoryId");
-
                             j.HasData(
                                 new { BookId = 1, CategoryId = 2 },
                                 new { BookId = 2, CategoryId = 2 },
@@ -202,6 +203,7 @@ namespace LibraryApp.Api.Data
 
                 // Store the status as text ("Open", "Ordered"...) so it's readable in the database.
                 entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+
                 entity.Property(r => r.RequestedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
                 // The list endpoint always filters by status.
@@ -212,6 +214,7 @@ namespace LibraryApp.Api.Data
             {
                 entity.Property(v => v.UserId).IsRequired().HasMaxLength(200);
                 entity.Property(v => v.VotedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
                 entity.HasOne(v => v.WishlistRequest)
                     .WithMany(r => r.Votes)
                     .HasForeignKey(v => v.WishlistRequestId)
