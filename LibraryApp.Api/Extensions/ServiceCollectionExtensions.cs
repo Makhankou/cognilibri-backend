@@ -11,6 +11,12 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IBookService, BookService>();
             services.AddScoped<IWishlistService, WishlistService>();
             services.AddScoped<IReservationService, ReservationService>();
+            services.AddScoped<IQrLabelService, QrLabelService>();
+
+            services.AddOptions<FrontendOptions>()
+                .BindConfiguration("Frontend")
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
 
             return services;
         }
