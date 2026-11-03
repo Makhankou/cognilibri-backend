@@ -8,7 +8,6 @@ namespace LibraryApp.Api.Services
 {
     public class BookService : IBookService
     {
-        private const int MaxPageSize = 100;
         // The Author column holds all authors joined with ", ".
         private const int MaxAuthorsLength = 100;
         private const int MaxCoverBytes = 2 * 1024 * 1024;
@@ -26,14 +25,10 @@ namespace LibraryApp.Api.Services
             int pageSize,
             CancellationToken cancellationToken)
         {
-            // The checks run in the same order as before, so a request with several
-            // problems still gets the same error.
-            if (page < 1 || pageSize < 1 || pageSize > MaxPageSize)
+            var pagingError = Paging.Validate(page, pageSize);
+            if (pagingError is not null)
             {
-                return Fail(new ServiceError(
-                    ServiceErrorType.Validation,
-                    "Invalid pagination parameters",
-                    "Page must be at least 1 and pageSize must be between 1 and 100."));
+                return Fail(pagingError);
             }
 
             if (categoryId.HasValue && categoryId.Value <= 0)
@@ -58,16 +53,6 @@ namespace LibraryApp.Api.Services
                 }
             }
 
-            var offset = ((long)page - 1) * pageSize;
-
-            if (offset > int.MaxValue)
-            {
-                return Fail(new ServiceError(
-                    ServiceErrorType.Validation,
-                    "Invalid pagination parameters",
-                    "The requested page is too large."));
-            }
-
             var query = _db.Books
                 .AsNoTracking()
                 .AsQueryable();
@@ -78,12 +63,11 @@ namespace LibraryApp.Api.Services
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
-            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
             var items = await query
                 .OrderBy(b => b.Title.ToLower())
                 .ThenBy(b => b.Id)
-                .Skip((int)offset)
+                .Skip(Paging.Skip(page, pageSize))
                 .Take(pageSize)
                 .Select(b => new BookCatalogDto(
                     b.Id,
@@ -106,12 +90,8 @@ namespace LibraryApp.Api.Services
                 ))
                 .ToListAsync(cancellationToken);
 
-            return ServiceResult<PagedResultDto<BookCatalogDto>>.Success(new PagedResultDto<BookCatalogDto>(
-                items,
-                totalCount,
-                page,
-                pageSize,
-                totalPages));
+            return ServiceResult<PagedResultDto<BookCatalogDto>>.Success(
+                Paging.Create(items, totalCount, page, pageSize));
         }
 
         public async Task<ServiceResult<BookDetailsDto>> GetByIdAsync(int id, CancellationToken cancellationToken)

@@ -15,6 +15,30 @@ namespace LibraryApp.Api.Controllers
             _reservations = reservations;
         }
 
+        // The signed-in user's own reservations, for the My reservations page.
+        [HttpGet]
+        [ProducesResponseType<PagedResultDto<ReservationListItemDto>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<PagedResultDto<ReservationListItemDto>>> GetForUser(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sort = "recent",
+            CancellationToken cancellationToken = default)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _reservations.GetForUserAsync(userId, page, pageSize, sort, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : ToProblem(result.Error);
+        }
+
         // Called by Confirm reservation in the Check out modal.
         [HttpPost]
         [ProducesResponseType<ReservationDto>(StatusCodes.Status201Created)]
@@ -33,6 +57,31 @@ namespace LibraryApp.Api.Controllers
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)
+                : ToProblem(result.Error);
+        }
+
+        // Edit on My reservations: changes the planned return date.
+        [HttpPut("{id:int}")]
+        [ProducesResponseType<ReservationListItemDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<ReservationListItemDto>> Update(
+            int id,
+            UpdateReservationRequest request,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _reservations.UpdateAsync(id, request, userId, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
                 : ToProblem(result.Error);
         }
     }
