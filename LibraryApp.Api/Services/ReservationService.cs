@@ -218,6 +218,79 @@ namespace LibraryApp.Api.Services
             return ToListItem(row);
         }
 
+        // Confirm in the Check in modal: returns the copy and saves the rating and review.
+        public async Task<ServiceResult<ReservationListItemDto>> CheckInAsync(
+            int id,
+            CheckInReservationRequest request,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            var rating = request.Rating;
+            var review = string.IsNullOrWhiteSpace(request.Review) ? null : request.Review.Trim();
+
+            // EnableRetryOnFailure (Program.cs) refuses a user transaction unless the
+            // whole unit runs through the execution strategy, so it retries as one.
+            var strategy = _db.Database.CreateExecutionStrategy();
+            var error = await strategy.ExecuteAsync<ServiceError?>(async () =>
+            {
+                // A retry starts clean, so the review isn't added twice.
+                _db.ChangeTracker.Clear();
+                await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+
+                // The WHERE makes it atomic: of two Confirms racing, only one still
+                // finds ReturnedAt null, so the rating is counted once.
+                var checkedIn = await _db.Reservations
+                    .Where(r => r.Id == id && r.UserId == userId && r.ReturnedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.ReturnedAt, DateTimeOffset.UtcNow),
+                        cancellationToken);
+
+                if (checkedIn == 0)
+                {
+                    var exists = await _db.Reservations
+                        .AnyAsync(r => r.Id == id && r.UserId == userId, cancellationToken);
+                    return exists ? AlreadyReturned().Error : ReservationNotFound().Error;
+                }
+
+                var bookId = await _db.Reservations
+                    .Where(r => r.Id == id)
+                    .Select(r => r.BookItem.BookId)
+                    .SingleAsync(cancellationToken);
+
+                if (rating is not null || review is not null)
+                {
+                    _db.BookReviews.Add(new BookReview
+                    {
+                        BookId = bookId,
+                        ReservationId = id,
+                        UserId = userId,
+                        Rating = rating,
+                        Comment = review
+                    });
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
+
+                if (rating is int value)
+                {
+                    // Book.Rating is a stored average (seeded books have no review rows),
+                    // so it is updated incrementally, in SQL, to survive concurrent check-ins.
+                    await _db.Books
+                        .Where(b => b.Id == bookId)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(b => b.Rating,
+                                b => ((b.Rating ?? 0) * b.RatingCount + value) / (b.RatingCount + 1))
+                            .SetProperty(b => b.RatingCount, b => b.RatingCount + 1),
+                            cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                return null;
+            });
+
+            return error is not null
+                ? ServiceResult<ReservationListItemDto>.Failure(error)
+                : ServiceResult<ReservationListItemDto>.Success(await GetListItemAsync(id, cancellationToken));
+        }
+
         // What a list row needs, loaded in one query. The status and return date
         // are worked out afterwards in ToListItem.
         private static IQueryable<ReservationRow> SelectRows(IQueryable<Reservation> reservations)

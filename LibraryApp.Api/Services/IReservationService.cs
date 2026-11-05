@@ -21,5 +21,11 @@ namespace LibraryApp.Api.Services
             UpdateReservationRequest request,
             string userId,
             CancellationToken cancellationToken);
+
+        Task<ServiceResult<ReservationListItemDto>> CheckInAsync(
+            int id,
+            CheckInReservationRequest request,
+            string userId,
+            CancellationToken cancellationToken);
     }
 }
