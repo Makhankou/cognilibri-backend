@@ -52,11 +52,39 @@ namespace LibraryApp.Api.Controllers
         {
             // The Entra object id: stable per user, unlike the email or display name.
             var userId = User.GetObjectId();
-
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
             var result = await _reservations.CreateAsync(request, userId, cancellationToken);
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)
+                : ToProblem(result.Error);
+        }
+
+        // Confirm in the Check in modal on My reservations.
+        [HttpPost("{id:int}/check-in")]
+        [ProducesResponseType<ReservationListItemDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<ReservationListItemDto>> CheckIn(
+            int id,
+            CheckInReservationRequest request,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _reservations.CheckInAsync(id, request, userId, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
                 : ToProblem(result.Error);
         }
 

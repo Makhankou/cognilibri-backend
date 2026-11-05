@@ -11,7 +11,7 @@ namespace LibraryApp.Api.Data.Models
         public string UserId { get; set; } = string.Empty;
         public DateTimeOffset ReservedAt { get; set; }
         public DateOnly PlannedReturnDate { get; set; }
-        // Null while the copy is out. Set by the return flow (a later ticket);
+        // Null while the copy is out. Set by the return / checkout flow;
         // until then the copy can't be reserved again.
         public DateTimeOffset? ReturnedAt { get; set; }
     }
