@@ -11,5 +11,7 @@ namespace LibraryApp.Api.Dtos
         // "Available", "BorrowedByYou" or "Unavailable" (someone else has it; who isn't revealed).
         string Status,
         // The planned return date, only when the copy is BorrowedByYou.
-        DateOnly? ReturnDate);
+        DateOnly? ReturnDate,
+        // Only when the copy is BorrowedByYou, so the page can check it in.
+        int? ReservationId);
 }

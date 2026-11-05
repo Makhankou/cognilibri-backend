@@ -175,7 +175,7 @@ namespace LibraryApp.Api.Services
                     // At most one: a unique index allows one active reservation per copy.
                     ActiveReservation = _db.Reservations
                         .Where(r => r.BookItemId == i.Id && r.ReturnedAt == null)
-                        .Select(r => new { r.UserId, r.PlannedReturnDate })
+                        .Select(r => new { r.Id, r.UserId, r.PlannedReturnDate })
                         .FirstOrDefault()
                 })
                 .FirstOrDefaultAsync(cancellationToken);
@@ -204,8 +204,9 @@ namespace LibraryApp.Api.Services
                 item.LocationId,
                 item.LocationName,
                 status,
-                // Someone else's return date stays hidden along with who has the copy.
-                borrowedByYou ? reservation!.PlannedReturnDate : null));
+                // Someone else's return date and reservation stay hidden along with who has the copy.
+                borrowedByYou ? reservation!.PlannedReturnDate : null,
+                borrowedByYou ? reservation!.Id : null));
         }
 
         public async Task<ServiceResult<BookDetailsDto>> CreateAsync(
