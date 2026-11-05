@@ -154,6 +154,61 @@ namespace LibraryApp.Api.Services
             return ServiceResult<BookDetailsDto>.Success(book);
         }
 
+        // A copy of another book is "not found" too, so the page's URL must match.
+        // Copies at a deleted office are left out, like everywhere else.
+        public async Task<ServiceResult<BookItemDto>> GetItemAsync(
+            int bookId,
+            int itemId,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            var item = await _db.BookItems
+                .AsNoTracking()
+                .Where(i => i.Id == itemId && i.BookId == bookId && !i.Location.IsDeleted)
+                .Select(i => new
+                {
+                    i.Id,
+                    i.BookId,
+                    i.ItemCode,
+                    i.LocationId,
+                    LocationName = i.Location.Name,
+                    // At most one: a unique index allows one active reservation per copy.
+                    ActiveReservation = _db.Reservations
+                        .Where(r => r.BookItemId == i.Id && r.ReturnedAt == null)
+                        .Select(r => new { r.Id, r.UserId, r.PlannedReturnDate })
+                        .FirstOrDefault()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (item is null)
+            {
+                return ServiceResult<BookItemDto>.Failure(new ServiceError(
+                    ServiceErrorType.NotFound,
+                    "Copy not found",
+                    "This copy doesn't exist or has been removed."));
+            }
+
+            var reservation = item.ActiveReservation;
+            var borrowedByYou = reservation is not null && reservation.UserId == userId;
+            var status = reservation switch
+            {
+                null => "Available",
+                _ when borrowedByYou => "BorrowedByYou",
+                _ => "Unavailable"
+            };
+
+            return ServiceResult<BookItemDto>.Success(new BookItemDto(
+                item.Id,
+                item.BookId,
+                ItemCode.Format(item.ItemCode),
+                item.LocationId,
+                item.LocationName,
+                status,
+                // Someone else's return date and reservation stay hidden along with who has the copy.
+                borrowedByYou ? reservation!.PlannedReturnDate : null,
+                borrowedByYou ? reservation!.Id : null));
+        }
+
         public async Task<ServiceResult<BookDetailsDto>> CreateAsync(
             CreateBookRequest request,
             string userId,
