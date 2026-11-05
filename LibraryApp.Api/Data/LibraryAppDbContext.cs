@@ -15,6 +15,7 @@ namespace LibraryApp.Api.Data
         public DbSet<WishlistRequest> WishlistRequests { get; set; }
         public DbSet<WishlistVote> WishlistVotes { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
+        public DbSet<BookReview> BookReviews { get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
@@ -239,6 +240,22 @@ namespace LibraryApp.Api.Data
                 entity.HasIndex(r => r.BookItemId)
                     .IsUnique()
                     .HasFilter("[ReturnedAt] IS NULL");
+            });
+
+            modelBuilder.Entity<BookReview>(entity =>
+            {
+                entity.Property(r => r.UserId).IsRequired().HasMaxLength(200);
+                entity.Property(r => r.Comment).HasMaxLength(1000);
+                entity.Property(r => r.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+                entity.ToTable(t => t.HasCheckConstraint("CK_BookReviews_Rating", "[Rating] BETWEEN 1 AND 5"));
+
+                entity.HasOne(r => r.Book).WithMany()
+                    .HasForeignKey(r => r.BookId).OnDelete(DeleteBehavior.Cascade);
+                // Restrict: SQL Server rejects a second cascade path to the same table.
+                entity.HasOne(r => r.Reservation).WithMany()
+                    .HasForeignKey(r => r.ReservationId).OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(r => r.ReservationId).IsUnique();
             });
         }
     }
