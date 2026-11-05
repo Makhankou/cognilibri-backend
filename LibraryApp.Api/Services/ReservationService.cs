@@ -9,6 +9,7 @@ namespace LibraryApp.Api.Services
     {
         // Must match maxLoanDays in the frontend's Check out modal.
         private const int MaxLoanDays = 30;
+        private static readonly string[] AllowedSorts = ["recent", "oldest", "title", "return-date"];
 
         // "Today" for the return date: the frontend sends the user's local date,
         // and the server runs in UTC. The offices are in Lithuania and Poland.
@@ -19,6 +20,61 @@ namespace LibraryApp.Api.Services
         public ReservationService(LibraryAppDbContext db)
         {
             _db = db;
+        }
+
+        public async Task<ServiceResult<PagedResultDto<ReservationListItemDto>>> GetForUserAsync(
+            string userId,
+            int page,
+            int pageSize,
+            string sort,
+            CancellationToken cancellationToken)
+        {
+            var pagingError = Paging.Validate(page, pageSize);
+            if (pagingError is not null)
+            {
+                return ServiceResult<PagedResultDto<ReservationListItemDto>>.Failure(pagingError);
+            }
+
+            var normalizedSort = sort.Trim().ToLowerInvariant();
+            if (!AllowedSorts.Contains(normalizedSort))
+            {
+                return ServiceResult<PagedResultDto<ReservationListItemDto>>.Failure(new ServiceError(
+                    ServiceErrorType.Validation,
+                    "Invalid sort",
+                    $"sort must be one of: {string.Join(", ", AllowedSorts)}."));
+            }
+
+            var reservations = _db.Reservations
+                .AsNoTracking()
+                .Where(r => r.UserId == userId);
+
+            var totalCount = await reservations.CountAsync(cancellationToken);
+
+            // Sorted on the entity, before the projection: EF can't sort on a record's
+            // constructor arguments. Id is the final tiebreaker so pages don't overlap.
+            var sorted = normalizedSort switch
+            {
+                "oldest" => reservations
+                    .OrderBy(r => r.ReservedAt)
+                    .ThenBy(r => r.Id),
+                "title" => reservations
+                    .OrderBy(r => r.BookItem.Book.Title)
+                    .ThenBy(r => r.Id),
+                "return-date" => reservations
+                    .OrderBy(r => r.PlannedReturnDate)
+                    .ThenBy(r => r.Id),
+                _ => reservations // recent
+                    .OrderByDescending(r => r.ReservedAt)
+                    .ThenByDescending(r => r.Id)
+            };
+
+            var rows = await SelectRows(sorted
+                    .Skip(Paging.Skip(page, pageSize))
+                    .Take(pageSize))
+                .ToListAsync(cancellationToken);
+
+            return ServiceResult<PagedResultDto<ReservationListItemDto>>.Success(
+                Paging.Create(rows.Select(ToListItem).ToList(), totalCount, page, pageSize));
         }
 
         public async Task<ServiceResult<ReservationDto>> CreateAsync(
@@ -43,16 +99,10 @@ namespace LibraryApp.Api.Services
             var locationId = request.LocationId!.Value;
             var plannedReturnDate = request.PlannedReturnDate!.Value;
 
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, OfficeTimeZone).DateTime);
-
-            if (plannedReturnDate < today)
+            var dateError = CheckPlannedReturnDate(plannedReturnDate);
+            if (dateError is not null)
             {
-                return Invalid("The planned return date can't be in the past.");
-            }
-
-            if (plannedReturnDate > today.AddDays(MaxLoanDays))
-            {
-                return Invalid($"The planned return date can be at most {MaxLoanDays} days from today.");
+                return ServiceResult<ReservationDto>.Failure(dateError);
             }
 
             if (!await _db.Books.AnyAsync(b => b.Id == bookId, cancellationToken))
@@ -118,6 +168,187 @@ namespace LibraryApp.Api.Services
             return ServiceResult<ReservationDto>.Success(new ReservationDto(reservation.Id));
         }
 
+        // Changes the planned return date, under the same rules as a new reservation.
+        public async Task<ServiceResult<ReservationListItemDto>> UpdateAsync(
+            int id,
+            UpdateReservationRequest request,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            var reservation = await FindOwnAsync(id, userId, cancellationToken);
+            if (reservation is null)
+            {
+                return ReservationNotFound();
+            }
+
+            if (reservation.ReturnedAt is not null)
+            {
+                return AlreadyReturned();
+            }
+
+            // [Required] on the request guarantees the value.
+            var plannedReturnDate = request.PlannedReturnDate!.Value;
+
+            var dateError = CheckPlannedReturnDate(plannedReturnDate);
+            if (dateError is not null)
+            {
+                return ServiceResult<ReservationListItemDto>.Failure(dateError);
+            }
+
+            reservation.PlannedReturnDate = plannedReturnDate;
+            await _db.SaveChangesAsync(cancellationToken);
+
+            return ServiceResult<ReservationListItemDto>.Success(await GetListItemAsync(id, cancellationToken));
+        }
+
+        // Another user's reservation is "not found" too, so ids don't reveal
+        // whether someone else has one.
+        private Task<Reservation?> FindOwnAsync(int id, string userId, CancellationToken cancellationToken)
+        {
+            return _db.Reservations.FirstOrDefaultAsync(
+                r => r.Id == id && r.UserId == userId,
+                cancellationToken);
+        }
+
+        private async Task<ReservationListItemDto> GetListItemAsync(int id, CancellationToken cancellationToken)
+        {
+            var row = await SelectRows(_db.Reservations.AsNoTracking().Where(r => r.Id == id))
+                .SingleAsync(cancellationToken);
+
+            return ToListItem(row);
+        }
+
+        // Confirm in the Check in modal: returns the copy and saves the rating and review.
+        public async Task<ServiceResult<ReservationListItemDto>> CheckInAsync(
+            int id,
+            CheckInReservationRequest request,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            var rating = request.Rating;
+            var review = string.IsNullOrWhiteSpace(request.Review) ? null : request.Review.Trim();
+
+            // EnableRetryOnFailure (Program.cs) refuses a user transaction unless the
+            // whole unit runs through the execution strategy, so it retries as one.
+            var strategy = _db.Database.CreateExecutionStrategy();
+            var error = await strategy.ExecuteAsync<ServiceError?>(async () =>
+            {
+                // A retry starts clean, so the review isn't added twice.
+                _db.ChangeTracker.Clear();
+                await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+
+                // The WHERE makes it atomic: of two Confirms racing, only one still
+                // finds ReturnedAt null, so the rating is counted once.
+                var checkedIn = await _db.Reservations
+                    .Where(r => r.Id == id && r.UserId == userId && r.ReturnedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.ReturnedAt, DateTimeOffset.UtcNow),
+                        cancellationToken);
+
+                if (checkedIn == 0)
+                {
+                    var exists = await _db.Reservations
+                        .AnyAsync(r => r.Id == id && r.UserId == userId, cancellationToken);
+                    return exists ? AlreadyReturned().Error : ReservationNotFound().Error;
+                }
+
+                var bookId = await _db.Reservations
+                    .Where(r => r.Id == id)
+                    .Select(r => r.BookItem.BookId)
+                    .SingleAsync(cancellationToken);
+
+                if (rating is not null || review is not null)
+                {
+                    _db.BookReviews.Add(new BookReview
+                    {
+                        BookId = bookId,
+                        ReservationId = id,
+                        UserId = userId,
+                        Rating = rating,
+                        Comment = review
+                    });
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
+
+                if (rating is int value)
+                {
+                    // Book.Rating is a stored average (seeded books have no review rows),
+                    // so it is updated incrementally, in SQL, to survive concurrent check-ins.
+                    await _db.Books
+                        .Where(b => b.Id == bookId)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(b => b.Rating,
+                                b => ((b.Rating ?? 0) * b.RatingCount + value) / (b.RatingCount + 1))
+                            .SetProperty(b => b.RatingCount, b => b.RatingCount + 1),
+                            cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                return null;
+            });
+
+            return error is not null
+                ? ServiceResult<ReservationListItemDto>.Failure(error)
+                : ServiceResult<ReservationListItemDto>.Success(await GetListItemAsync(id, cancellationToken));
+        }
+
+        // What a list row needs, loaded in one query. The status and return date
+        // are worked out afterwards in ToListItem.
+        private static IQueryable<ReservationRow> SelectRows(IQueryable<Reservation> reservations)
+        {
+            return reservations.Select(r => new ReservationRow(
+                r.Id,
+                r.BookItem.BookId,
+                r.BookItem.Book.Title,
+                r.BookItem.Book.Author,
+                // An uploaded cover wins over a stored external URL.
+                r.BookItem.Book.Cover != null
+                    ? "/api/books/" + r.BookItem.BookId + "/cover"
+                    : r.BookItem.Book.CoverUrl,
+                r.BookItem.Book.RatingCount > 0 ? r.BookItem.Book.Rating : null,
+                r.BookItem.Location.Name,
+                r.ReservedAt,
+                r.PlannedReturnDate,
+                r.ReturnedAt));
+        }
+
+        // Runs in memory: converting ReturnedAt to an office date can't be translated to SQL.
+        private static ReservationListItemDto ToListItem(ReservationRow row)
+        {
+            return new ReservationListItemDto(
+                row.Id,
+                row.BookId,
+                row.Title,
+                row.Authors,
+                row.CoverUrl,
+                row.Rating,
+                row.Office,
+                row.ReturnedAt is null ? "Borrowed" : "Returned",
+                row.ReservedAt,
+                row.ReturnedAt is null ? row.PlannedReturnDate : ToOfficeDate(row.ReturnedAt.Value));
+        }
+
+        private static ServiceError? CheckPlannedReturnDate(DateOnly plannedReturnDate)
+        {
+            var today = ToOfficeDate(DateTimeOffset.UtcNow);
+
+            if (plannedReturnDate < today)
+            {
+                return InvalidError("The planned return date can't be in the past.");
+            }
+
+            if (plannedReturnDate > today.AddDays(MaxLoanDays))
+            {
+                return InvalidError($"The planned return date can be at most {MaxLoanDays} days from today.");
+            }
+
+            return null;
+        }
+
+        private static DateOnly ToOfficeDate(DateTimeOffset moment)
+        {
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, OfficeTimeZone).DateTime);
+        }
+
         // Reserved or borrowed: both are a reservation that hasn't been returned.
         private Task<bool> IsReservedAsync(int bookItemId, CancellationToken cancellationToken)
         {
@@ -128,10 +359,12 @@ namespace LibraryApp.Api.Services
 
         private static ServiceResult<ReservationDto> Invalid(string detail)
         {
-            return ServiceResult<ReservationDto>.Failure(new ServiceError(
-                ServiceErrorType.Validation,
-                "Invalid reservation",
-                detail));
+            return ServiceResult<ReservationDto>.Failure(InvalidError(detail));
+        }
+
+        private static ServiceError InvalidError(string detail)
+        {
+            return new ServiceError(ServiceErrorType.Validation, "Invalid reservation", detail);
         }
 
         private static ServiceResult<ReservationDto> NotFound(string title, string detail)
@@ -146,5 +379,33 @@ namespace LibraryApp.Api.Services
                 "Copy not available",
                 "This copy is already reserved or borrowed."));
         }
+
+        private static ServiceResult<ReservationListItemDto> ReservationNotFound()
+        {
+            return ServiceResult<ReservationListItemDto>.Failure(new ServiceError(
+                ServiceErrorType.NotFound,
+                "Reservation not found",
+                "This reservation doesn't exist."));
+        }
+
+        private static ServiceResult<ReservationListItemDto> AlreadyReturned()
+        {
+            return ServiceResult<ReservationListItemDto>.Failure(new ServiceError(
+                ServiceErrorType.Conflict,
+                "Already returned",
+                "This book has already been returned."));
+        }
+
+        private sealed record ReservationRow(
+            int Id,
+            int BookId,
+            string Title,
+            string Authors,
+            string? CoverUrl,
+            double? Rating,
+            string Office,
+            DateTimeOffset ReservedAt,
+            DateOnly PlannedReturnDate,
+            DateTimeOffset? ReturnedAt);
     }
 }
