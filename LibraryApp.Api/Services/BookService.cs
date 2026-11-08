@@ -209,6 +209,34 @@ namespace LibraryApp.Api.Services
                 borrowedByYou ? reservation!.Id : null));
         }
 
+// Finds the copy a QR label points to (the label's URL ends with its item code).
+// The code arrives as printed, "K7M-2X9R", but lowercase or mistyped I/L/O work too.
+public async Task<ServiceResult<BookItemLocatorDto>> FindItemByCodeAsync(
+    string code,
+    CancellationToken cancellationToken)
+{
+    // 1. Turn the URL text into the stored form ("K7M2X9R").
+    var itemCode = ItemCode.Normalize(code);
+
+    // 2. A code that can't exist is treated like an unknown code: the story wants a 404.
+    if (itemCode is null || !ItemCode.HasValidCheckCharacter(itemCode))
+    {
+        return ItemCodeNotFound();
+    }
+
+    // 3. Look up the copy. ItemCode has a unique index, so this is one index seek.
+    var item = await _db.BookItems
+        .AsNoTracking()
+        .Where(i => i.ItemCode == itemCode && !i.Location.IsDeleted)
+        .Select(i => new BookItemLocatorDto(i.BookId, i.Id))
+        .FirstOrDefaultAsync(cancellationToken);
+
+    // 4. No match → 404; otherwise the frontend redirects to /books/{BookId}/items/{ItemId}.
+    return item is null
+        ? ItemCodeNotFound()
+        : ServiceResult<BookItemLocatorDto>.Success(item);
+}
+
         public async Task<ServiceResult<BookDetailsDto>> CreateAsync(
             CreateBookRequest request,
             string userId,
@@ -515,6 +543,14 @@ namespace LibraryApp.Api.Services
         private static ServiceResult<PagedResultDto<BookCatalogDto>> Fail(ServiceError error)
         {
             return ServiceResult<PagedResultDto<BookCatalogDto>>.Failure(error);
+        }
+
+        private static ServiceResult<BookItemLocatorDto> ItemCodeNotFound()
+        {
+            return ServiceResult<BookItemLocatorDto>.Failure(new ServiceError(
+                ServiceErrorType.NotFound,
+                "Copy not found",
+                "No copy has this item code."));
         }
     }
 }
