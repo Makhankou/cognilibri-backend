@@ -7,7 +7,6 @@ namespace LibraryApp.Api.Services
 {
     public class WishlistService : IWishlistService
     {
-        private const int MaxPageSize = 100;
         private static readonly string[] AllowedSorts = ["recommended", "title", "newest"];
 
         private readonly LibraryAppDbContext _db;
@@ -24,12 +23,10 @@ namespace LibraryApp.Api.Services
             string sort,
             CancellationToken cancellationToken)
         {
-            if (page < 1 || pageSize < 1 || pageSize > MaxPageSize)
+            var pagingError = Paging.Validate(page, pageSize);
+            if (pagingError is not null)
             {
-                return Fail(new ServiceError(
-                    ServiceErrorType.Validation,
-                    "Invalid pagination parameters",
-                    $"Page must be at least 1 and pageSize must be between 1 and {MaxPageSize}."));
+                return Fail(pagingError);
             }
 
             var normalizedSort = sort.Trim().ToLowerInvariant();
@@ -41,21 +38,11 @@ namespace LibraryApp.Api.Services
                     $"sort must be one of: {string.Join(", ", AllowedSorts)}."));
             }
 
-            var offset = ((long)page - 1) * pageSize;
-            if (offset > int.MaxValue)
-            {
-                return Fail(new ServiceError(
-                    ServiceErrorType.Validation,
-                    "Invalid pagination parameters",
-                    "The requested page is too large."));
-            }
-
             var openRequests = _db.WishlistRequests
                 .AsNoTracking()
                 .Where(r => r.Status == WishlistRequestStatus.Open);
 
             var totalCount = await openRequests.CountAsync(cancellationToken);
-            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
             var rows = openRequests.Select(r => new
             {
@@ -84,7 +71,7 @@ namespace LibraryApp.Api.Services
             };
 
             var items = await sorted
-                .Skip((int)offset)
+                .Skip(Paging.Skip(page, pageSize))
                 .Take(pageSize)
                 .Select(x => new WishlistItemDto(
                     x.Id,
@@ -96,12 +83,8 @@ namespace LibraryApp.Api.Services
                     x.RequestedAt))
                 .ToListAsync(cancellationToken);
 
-            return ServiceResult<PagedResultDto<WishlistItemDto>>.Success(new PagedResultDto<WishlistItemDto>(
-                items,
-                totalCount,
-                page,
-                pageSize,
-                totalPages));
+            return ServiceResult<PagedResultDto<WishlistItemDto>>.Success(
+                Paging.Create(items, totalCount, page, pageSize));
         }
 
         private static ServiceResult<PagedResultDto<WishlistItemDto>> Fail(ServiceError error)

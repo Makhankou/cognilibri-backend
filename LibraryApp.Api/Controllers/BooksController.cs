@@ -47,8 +47,32 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
-        // Admin-only once roles exist (PSF2F-59); like Categories and Locations,
-        // any signed-in user can call it until then.
+        // One copy and whether the signed-in user can check it out (PSF2F-87).
+        [HttpGet("/api/books/{bookId:int}/items/{itemId:int}")]
+        [ProducesResponseType<BookItemDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<BookItemDto>> GetItem(
+            int bookId,
+            int itemId,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _books.GetItemAsync(bookId, itemId, userId, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : ToProblem(result.Error);
+        }
+
+        // Only admins can add books to the library (PSF2F-59).
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPost("/api/books")]
         [ProducesResponseType<BookDetailsDto>(StatusCodes.Status201Created)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

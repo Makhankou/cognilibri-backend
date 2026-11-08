@@ -1,6 +1,7 @@
 ﻿using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LibraryApp.Api.Controllers
 {
@@ -13,13 +14,14 @@ namespace LibraryApp.Api.Controllers
         {
             _categories = categories;
         }
-
         [HttpGet]
         public async Task<ActionResult<List<CategoryDto>>> GetAll(CancellationToken cancellationToken)
         {
             return Ok(await _categories.GetAllAsync(cancellationToken));
         }
 
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPost]
         [ProducesResponseType<CategoryDto>(StatusCodes.Status201Created)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -35,6 +37,8 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpPut("{id:int}")]
         [ProducesResponseType<CategoryDto>(StatusCodes.Status200OK)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -52,6 +56,8 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -8,7 +8,6 @@ namespace LibraryApp.Api.Services
 {
     public class BookService : IBookService
     {
-        private const int MaxPageSize = 100;
         // The Author column holds all authors joined with ", ".
         private const int MaxAuthorsLength = 100;
         private const int MaxCoverBytes = 2 * 1024 * 1024;
@@ -26,14 +25,10 @@ namespace LibraryApp.Api.Services
             int pageSize,
             CancellationToken cancellationToken)
         {
-            // The checks run in the same order as before, so a request with several
-            // problems still gets the same error.
-            if (page < 1 || pageSize < 1 || pageSize > MaxPageSize)
+            var pagingError = Paging.Validate(page, pageSize);
+            if (pagingError is not null)
             {
-                return Fail(new ServiceError(
-                    ServiceErrorType.Validation,
-                    "Invalid pagination parameters",
-                    "Page must be at least 1 and pageSize must be between 1 and 100."));
+                return Fail(pagingError);
             }
 
             if (categoryId.HasValue && categoryId.Value <= 0)
@@ -58,16 +53,6 @@ namespace LibraryApp.Api.Services
                 }
             }
 
-            var offset = ((long)page - 1) * pageSize;
-
-            if (offset > int.MaxValue)
-            {
-                return Fail(new ServiceError(
-                    ServiceErrorType.Validation,
-                    "Invalid pagination parameters",
-                    "The requested page is too large."));
-            }
-
             var query = _db.Books
                 .AsNoTracking()
                 .AsQueryable();
@@ -78,12 +63,11 @@ namespace LibraryApp.Api.Services
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
-            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
             var items = await query
                 .OrderBy(b => b.Title.ToLower())
                 .ThenBy(b => b.Id)
-                .Skip((int)offset)
+                .Skip(Paging.Skip(page, pageSize))
                 .Take(pageSize)
                 .Select(b => new BookCatalogDto(
                     b.Id,
@@ -93,8 +77,12 @@ namespace LibraryApp.Api.Services
                     b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
                     b.RatingCount > 0 ? b.Rating : null,
                     b.RatingCount,
+                    // Available while a copy at an active location has no active reservation.
                     // Copies at a deleted location can't be borrowed.
-                    b.Items.Any(i => !i.Location.IsDeleted) ? "Available" : "Unavailable",
+                    b.Items.Any(i => !i.Location.IsDeleted
+                        && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null))
+                        ? "Available"
+                        : "Unavailable",
                     b.Categories
                         .Select(c => c.Id)
                         .OrderBy(id => id)
@@ -102,12 +90,8 @@ namespace LibraryApp.Api.Services
                 ))
                 .ToListAsync(cancellationToken);
 
-            return ServiceResult<PagedResultDto<BookCatalogDto>>.Success(new PagedResultDto<BookCatalogDto>(
-                items,
-                totalCount,
-                page,
-                pageSize,
-                totalPages));
+            return ServiceResult<PagedResultDto<BookCatalogDto>>.Success(
+                Paging.Create(items, totalCount, page, pageSize));
         }
 
         public async Task<ServiceResult<BookDetailsDto>> GetByIdAsync(int id, CancellationToken cancellationToken)
@@ -120,6 +104,13 @@ namespace LibraryApp.Api.Services
                     b.Title,
                     b.Author,
                     b.Cover != null ? "/api/books/" + b.Id + "/cover" : b.CoverUrl,
+                    b.RatingCount > 0 ? b.Rating : null,
+                    b.RatingCount,
+                    // Same rule as the catalog, so the card and the page agree.
+                    b.Items.Any(i => !i.Location.IsDeleted
+                        && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null))
+                        ? "Available"
+                        : "Unavailable",
                     b.Description,
                     b.Categories
                         .OrderBy(c => c.Name)
@@ -132,11 +123,22 @@ namespace LibraryApp.Api.Services
                     b.Publisher,
                     b.EditionLanguage,
                     b.Series,
-                    b.Items
-                        .Where(i => !i.Location.IsDeleted)
-                        .GroupBy(i => new { i.LocationId, i.Location.Name })
-                        .OrderBy(g => g.Key.Name)
-                        .Select(g => new LocationCopiesDto(g.Key.LocationId, g.Key.Name, g.Count()))
+                    _db.Locations
+                        .Where(l => !l.IsDeleted)
+                        .OrderBy(l => l.Name)
+                        .Select(l => new LocationCopiesDto(
+                            l.Id,
+                            l.Name,
+                            l.Address,
+                            // Counted from the rows, never stored: a reservation takes a
+                            // copy out, and its return (ReturnedAt) puts it back.
+                            b.Items.Count(i => i.LocationId == l.Id
+                                && !_db.Reservations.Any(r => r.BookItemId == i.Id && r.ReturnedAt == null)),
+                            b.Items
+                                .Where(i => i.LocationId == l.Id)
+                                .OrderBy(i => i.ItemCode)
+                                .Select(i => ItemCode.Format(i.ItemCode))
+                                .ToList()))
                         .ToList()
                 ))
                 .FirstOrDefaultAsync(cancellationToken);
@@ -150,6 +152,61 @@ namespace LibraryApp.Api.Services
             }
 
             return ServiceResult<BookDetailsDto>.Success(book);
+        }
+
+        // A copy of another book is "not found" too, so the page's URL must match.
+        // Copies at a deleted office are left out, like everywhere else.
+        public async Task<ServiceResult<BookItemDto>> GetItemAsync(
+            int bookId,
+            int itemId,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            var item = await _db.BookItems
+                .AsNoTracking()
+                .Where(i => i.Id == itemId && i.BookId == bookId && !i.Location.IsDeleted)
+                .Select(i => new
+                {
+                    i.Id,
+                    i.BookId,
+                    i.ItemCode,
+                    i.LocationId,
+                    LocationName = i.Location.Name,
+                    // At most one: a unique index allows one active reservation per copy.
+                    ActiveReservation = _db.Reservations
+                        .Where(r => r.BookItemId == i.Id && r.ReturnedAt == null)
+                        .Select(r => new { r.Id, r.UserId, r.PlannedReturnDate })
+                        .FirstOrDefault()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (item is null)
+            {
+                return ServiceResult<BookItemDto>.Failure(new ServiceError(
+                    ServiceErrorType.NotFound,
+                    "Copy not found",
+                    "This copy doesn't exist or has been removed."));
+            }
+
+            var reservation = item.ActiveReservation;
+            var borrowedByYou = reservation is not null && reservation.UserId == userId;
+            var status = reservation switch
+            {
+                null => "Available",
+                _ when borrowedByYou => "BorrowedByYou",
+                _ => "Unavailable"
+            };
+
+            return ServiceResult<BookItemDto>.Success(new BookItemDto(
+                item.Id,
+                item.BookId,
+                ItemCode.Format(item.ItemCode),
+                item.LocationId,
+                item.LocationName,
+                status,
+                // Someone else's return date and reservation stay hidden along with who has the copy.
+                borrowedByYou ? reservation!.PlannedReturnDate : null,
+                borrowedByYou ? reservation!.Id : null));
         }
 
         public async Task<ServiceResult<BookDetailsDto>> CreateAsync(
@@ -230,6 +287,8 @@ namespace LibraryApp.Api.Services
                 return ServiceResult<BookDetailsDto>.Failure(DuplicateIsbn());
             }
 
+            var itemCodes = await GenerateItemCodesAsync(copies.Sum(c => c.Count), cancellationToken);
+
             var book = new Book
             {
                 Title = request.Title.Trim(),
@@ -245,9 +304,10 @@ namespace LibraryApp.Api.Services
                 CreatedByUserId = userId,
                 Categories = categories,
                 Cover = cover,
-                // One row per physical copy.
+                // One row per physical copy, each with its own code.
                 Items = copies
-                    .SelectMany(c => Enumerable.Range(0, c.Count).Select(_ => new BookItem { LocationId = c.LocationId }))
+                    .SelectMany(c => Enumerable.Repeat(c.LocationId, c.Count))
+                    .Select((locationId, index) => new BookItem { LocationId = locationId, ItemCode = itemCodes[index] })
                     .ToList()
             };
 
@@ -296,6 +356,23 @@ namespace LibraryApp.Api.Services
         private Task<bool> IsbnExistsAsync(string isbn, CancellationToken cancellationToken)
         {
             return _db.Books.AnyAsync(b => b.Isbn == isbn, cancellationToken);
+        }
+
+        // Random codes can repeat (about 1 in a billion per copy), so a batch with a
+        // repeat or a code already in use is drawn again. The unique index on
+        // ItemCode still guards two registrations saving the same code at once.
+        private async Task<List<string>> GenerateItemCodesAsync(int count, CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                var codes = Enumerable.Range(0, count).Select(_ => ItemCode.Generate()).ToList();
+
+                if (codes.Distinct().Count() == count
+                    && !await _db.BookItems.AnyAsync(i => codes.Contains(i.ItemCode), cancellationToken))
+                {
+                    return codes;
+                }
+            }
         }
 
         // Returns the ISBN without hyphens and spaces (ISBN-10 may end in X), or
