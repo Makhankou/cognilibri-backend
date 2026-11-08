@@ -11,6 +11,7 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IBookService, BookService>();
             services.AddScoped<IWishlistService, WishlistService>();
             services.AddScoped<IReservationService, ReservationService>();
+            services.AddScoped<IUserSettingsService, UserSettingsService>();
 
             return services;
         }

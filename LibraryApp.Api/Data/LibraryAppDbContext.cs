@@ -15,6 +15,7 @@ namespace LibraryApp.Api.Data
         public DbSet<WishlistRequest> WishlistRequests { get; set; }
         public DbSet<WishlistVote> WishlistVotes { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
+        public DbSet<UserSetting> UserSettings {  get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
@@ -239,6 +240,20 @@ namespace LibraryApp.Api.Data
                 entity.HasIndex(r => r.BookItemId)
                     .IsUnique()
                     .HasFilter("[ReturnedAt] IS NULL");
+            });
+
+            modelBuilder.Entity<UserSetting>(entity =>
+            {
+                entity.ToTable("UserSettings");
+
+                entity.Property(e => e.UserId).HasMaxLength(200).IsRequired();
+                entity.HasIndex(e => e.UserId).IsUnique();
+
+                entity.Property(e => e.NotifyReturnDate).HasDefaultValue(false);
+                entity.Property(e => e.NotifyWaitlistAvailable).HasDefaultValue(false);
+                entity.Property(e => e.NotifyWishlistAvailable).HasDefaultValue(false);
+
+                entity.HasOne(e => e.Location).WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
             });
         }
     }
