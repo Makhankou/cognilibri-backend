@@ -10,7 +10,6 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<ILocationService, LocationService>();
             services.AddScoped<IBookService, BookService>();
             services.AddScoped<IWishlistService, WishlistService>();
-            services.AddScoped<IWishlistVoteService, WishlistVoteService>();
 
             return services;
         }
