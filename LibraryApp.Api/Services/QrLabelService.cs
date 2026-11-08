@@ -43,8 +43,6 @@ namespace LibraryApp.Api.Services
 
         static QrLabelService()
         {
-            // The App Service runs on Windows, so PDFsharp can use its Arial and Courier New.
-            // On Linux this would need a font resolver with bundled font files instead.
             GlobalFontSettings.UseWindowsFontsUnderWindows = true;
         }
 
