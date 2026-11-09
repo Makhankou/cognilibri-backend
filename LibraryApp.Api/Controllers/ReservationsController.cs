@@ -80,8 +80,10 @@ namespace LibraryApp.Api.Controllers
             {
                 return Unauthorized();
             }
+            // "name" is the display name Entra ID puts in the access token.
+            var authorName = User.FindFirst("name")?.Value;
 
-            var result = await _reservations.CheckInAsync(id, request, userId, cancellationToken);
+            var result = await _reservations.CheckInAsync(id, request, userId, authorName, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)

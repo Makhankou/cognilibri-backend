@@ -26,6 +26,7 @@ namespace LibraryApp.Api.Services
             int id,
             CheckInReservationRequest request,
             string userId,
+            string? authorName,
             CancellationToken cancellationToken);
     }
 }
