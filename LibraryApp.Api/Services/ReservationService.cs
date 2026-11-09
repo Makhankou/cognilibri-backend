@@ -11,10 +11,6 @@ namespace LibraryApp.Api.Services
         private const int MaxLoanDays = 30;
         private static readonly string[] AllowedSorts = ["recent", "oldest", "title", "return-date"];
 
-        // "Today" for the return date: the frontend sends the user's local date,
-        // and the server runs in UTC. The offices are in Lithuania and Poland.
-        private static readonly TimeZoneInfo OfficeTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
-
         private readonly LibraryAppDbContext _db;
 
         public ReservationService(LibraryAppDbContext db)
@@ -324,12 +320,13 @@ namespace LibraryApp.Api.Services
                 row.Office,
                 row.ReturnedAt is null ? "Borrowed" : "Returned",
                 row.ReservedAt,
-                row.ReturnedAt is null ? row.PlannedReturnDate : ToOfficeDate(row.ReturnedAt.Value));
+                row.ReturnedAt is null ? row.PlannedReturnDate : OfficeTime.ToDate(row.ReturnedAt.Value));
         }
 
         private static ServiceError? CheckPlannedReturnDate(DateOnly plannedReturnDate)
         {
-            var today = ToOfficeDate(DateTimeOffset.UtcNow);
+            // The frontend sends the user's local date, so compare with the office date.
+            var today = OfficeTime.Today();
 
             if (plannedReturnDate < today)
             {
@@ -342,11 +339,6 @@ namespace LibraryApp.Api.Services
             }
 
             return null;
-        }
-
-        private static DateOnly ToOfficeDate(DateTimeOffset moment)
-        {
-            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, OfficeTimeZone).DateTime);
         }
 
         // Reserved or borrowed: both are a reservation that hasn't been returned.
