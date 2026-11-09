@@ -9,6 +9,7 @@ using Scalar.AspNetCore;
 using LibraryApp.Api.Extensions;
 using PdfSharp.Fonts;
 using LibraryApp.Api.Services;
+using Hangfire;
 
 // Windows: PDFsharp keeps using the real Windows fonts, so nothing changes there.
 // macOS/Linux: there is no system font support, so use the bundled font.
@@ -54,10 +55,46 @@ builder.Services.AddControllers();
 
 builder.Services.AddApplicationServices();
 
+// Background jobs (due-date reminders). Hangfire creates its tables in the
+// "HangFire" schema of the app's database on startup.
+builder.Services.AddHangfire(config => config
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UseSqlServerStorage(connectionString));
+builder.Services.AddHangfireServer();
+
 // Validates Entra ID access tokens issued for the Library API app registration.
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
+
+// The Hangfire dashboard is opened in a browser, which sends no bearer token. An
+// admin gets this cookie from POST /api/hangfire/session (e.g. in Scalar) instead.
+// Bearer stays the default scheme, and the cookie is only sent to /hangfire, so
+// the API endpoints never accept it. 401/403 instead of redirects to login pages
+// this API doesn't have.
+builder.Services
+    .AddAuthentication()
+    .AddCookie(HangfireSessionController.CookieScheme, options =>
+    {
+        options.Cookie.Path = "/hangfire";
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        // Strict, so other sites can't make the browser trigger or delete jobs.
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromHours(1);
+        options.SlidingExpiration = false;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
 
 // The fallback policy covers every endpoint without an [Authorize] or
 // [AllowAnonymous] attribute, so a new controller is protected by default.
@@ -69,6 +106,12 @@ builder.Services.AddAuthorization(options =>
 
     // Only users with the Entra app role "Admin" (the "roles" claim in the token).
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+
+    // Only admins get the dashboard cookie (POST /api/hangfire/session is AdminOnly),
+    // so holding a valid one is enough.
+    options.AddPolicy("HangfireDashboard", policy => policy
+        .AddAuthenticationSchemes(HangfireSessionController.CookieScheme)
+        .RequireAuthenticatedUser());
 });
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -115,6 +158,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+app.MapHangfireDashboard("/hangfire", new DashboardOptions
+{
+    // Access is checked by the HangfireDashboard policy instead. Hangfire's own
+    // default filter would only allow requests from localhost.
+    Authorization = []
+}).RequireAuthorization("HangfireDashboard");
+
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider
@@ -135,6 +185,13 @@ using (var scope = app.Services.CreateScope())
         throw;
     }
 }
+
+// Every morning in office time. Hangfire substitutes its own token for CancellationToken.None.
+app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<IDueReminderService>(
+    "book-due-reminders",
+    service => service.SendDueRemindersAsync(CancellationToken.None),
+    Cron.Daily(8),
+    new RecurringJobOptions { TimeZone = OfficeTime.Zone });
 
 
 app.Run();

@@ -14,6 +14,8 @@ namespace LibraryApp.Api.Services
         Task<ServiceResult<ReservationDto>> CreateAsync(
             CreateReservationRequest request,
             string userId,
+            string? userEmail,
+            string? userName,
             CancellationToken cancellationToken);
 
         Task<ServiceResult<ReservationListItemDto>> UpdateAsync(

@@ -76,6 +76,8 @@ namespace LibraryApp.Api.Services
         public async Task<ServiceResult<ReservationDto>> CreateAsync(
             CreateReservationRequest request,
             string userId,
+            string? userEmail,
+            string? userName,
             CancellationToken cancellationToken)
         {
             var itemCode = ItemCode.Normalize(request.ItemCode);
@@ -141,6 +143,8 @@ namespace LibraryApp.Api.Services
             {
                 BookItemId = item.Id,
                 UserId = userId,
+                UserEmail = userEmail,
+                UserName = userName,
                 PlannedReturnDate = plannedReturnDate
             };
             _db.Reservations.Add(reservation);

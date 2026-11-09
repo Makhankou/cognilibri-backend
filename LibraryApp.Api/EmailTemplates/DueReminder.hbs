@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="margin:0; padding:0; background-color:#f4f4f5;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;">
+    <tr>
+      <td align="center" style="padding:24px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px; background-color:#ffffff; border-radius:8px;">
+          <tr>
+            <td style="padding:32px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:24px; color:#18181b;">
+              <h1 style="margin:0 0 16px; font-size:22px; line-height:30px; color:#18181b;">Your book is due soon</h1>
+              <p style="margin:0 0 16px;">Hi {{MemberName}},</p>
+              <p style="margin:0 0 24px;">This is a reminder that a book you borrowed from the company library is due soon. Please return it on time, or change the return date on the My reservations page.</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5; border-radius:6px;">
+                <tr>
+                  <td style="padding:16px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px; color:#18181b;">
+                    <strong>Book:</strong> {{BookTitle}}<br>
+                    <strong>Due date:</strong> {{DueDate}}<br>
+                    <strong>Office:</strong> {{LocationName}}
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:24px 0 0; color:#52525b; font-size:14px; line-height:20px;">Thank you,<br>The company library</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

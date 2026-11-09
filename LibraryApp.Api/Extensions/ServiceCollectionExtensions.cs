@@ -12,9 +12,15 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IWishlistService, WishlistService>();
             services.AddScoped<IReservationService, ReservationService>();
             services.AddScoped<IQrLabelService, QrLabelService>();
+            services.AddScoped<IDueReminderService, DueReminderService>();
 
             services.AddOptions<FrontendOptions>()
                 .BindConfiguration("Frontend")
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            services.AddOptions<SmtpOptions>()
+                .BindConfiguration("Smtp")
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
