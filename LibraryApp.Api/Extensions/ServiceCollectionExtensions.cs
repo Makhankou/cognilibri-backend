@@ -18,6 +18,8 @@ namespace LibraryApp.Api.Extensions
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
+            services.AddScoped<IBookCommentService, BookCommentService>();
+
             return services;
         }
     }

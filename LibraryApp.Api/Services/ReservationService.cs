@@ -223,6 +223,7 @@ namespace LibraryApp.Api.Services
             int id,
             CheckInReservationRequest request,
             string userId,
+            string? authorName,
             CancellationToken cancellationToken)
         {
             var rating = request.Rating;
@@ -263,6 +264,7 @@ namespace LibraryApp.Api.Services
                         BookId = bookId,
                         ReservationId = id,
                         UserId = userId,
+                        AuthorName = authorName,
                         Rating = rating,
                         Comment = review
                     });
