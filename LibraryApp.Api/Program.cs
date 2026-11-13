@@ -7,6 +7,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Scalar.AspNetCore;
 using LibraryApp.Api.Extensions;
+using PdfSharp.Fonts;
+using LibraryApp.Api.Services;
+
+// Windows: PDFsharp keeps using the real Windows fonts, so nothing changes there.
+// macOS/Linux: there is no system font support, so use the bundled font.
+if (!OperatingSystem.IsWindows())
+{
+    GlobalFontSettings.FontResolver = new AppFontResolver();
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
