@@ -65,5 +65,31 @@ namespace LibraryApp.Api.Controllers
 
             return CreatedAtAction(nameof(GetWishlist), new { id = result.Value!.Id }, result.Value);
         }
+
+        [HttpPost("{id:int}/vote")]
+        [Authorize]
+        [ProducesResponseType(typeof(WishlistVoteResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> ToggleVote([FromRoute] int id, CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var response = await _wishlist.ToggleVoteAsync(id, userId, cancellationToken);
+                return Ok(response);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+        }
     }
 }
