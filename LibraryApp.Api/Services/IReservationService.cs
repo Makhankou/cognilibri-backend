@@ -13,6 +13,8 @@ namespace LibraryApp.Api.Services
 
         Task<ReservationSummaryDto> GetSummaryAsync(string userId, CancellationToken cancellationToken);
 
+        Task<ReadingStatsDto> GetReadingStatsAsync(string userId, CancellationToken cancellationToken);
+
         Task<ServiceResult<ReservationDto>> CreateAsync(
             CreateReservationRequest request,
             string userId,

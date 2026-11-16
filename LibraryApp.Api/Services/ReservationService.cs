@@ -11,6 +11,8 @@ namespace LibraryApp.Api.Services
         private const int MaxLoanDays = 30;
         // "Due soon" on the Dashboard. Must match the frontend's "within 3 days" caption.
         private const int DueSoonDays = 3;
+        private const int MonthsInYear = 12;
+        private const int TopCategoryCount = 5;
         private static readonly string[] AllowedSorts = ["recent", "oldest", "title", "return-date"];
 
         // "Today" for the return date: the frontend sends the user's local date,
@@ -118,6 +120,41 @@ namespace LibraryApp.Api.Services
                 readThisYear,
                 readLastYear,
                 isUrgent ? mostUrgent : null);
+        }
+
+        // The Dashboard's Books read per month and Favorite categories charts.
+        public async Task<ReadingStatsDto> GetReadingStatsAsync(string userId, CancellationToken cancellationToken)
+        {
+            var year = ToOfficeDate(DateTimeOffset.UtcNow).Year;
+            var yearStart = OfficeYearStart(year);
+            var returnedThisYear = _db.Reservations
+                .AsNoTracking()
+                .Where(r => r.UserId == userId && r.ReturnedAt >= yearStart);
+
+            // Grouped in memory because the month must be the office month, which
+            // SQL can't work out from a UTC time. A user returns only a few books a year.
+            var returnDates = await returnedThisYear
+                .Select(r => r.ReturnedAt!.Value)
+                .ToListAsync(cancellationToken);
+
+            var booksPerMonth = new int[MonthsInYear];
+            foreach (var returnedAt in returnDates)
+            {
+                booksPerMonth[ToOfficeDate(returnedAt).Month - 1]++;
+            }
+
+            var topCategories = await returnedThisYear
+                .SelectMany(r => r.BookItem.Book.Categories)
+                .GroupBy(c => c.Name)
+                // Sorted before mapping to the DTO: EF can't order by a record's constructor arguments.
+                .Select(g => new { Name = g.Key, BookCount = g.Count() })
+                .OrderByDescending(c => c.BookCount)
+                .ThenBy(c => c.Name)
+                .Take(TopCategoryCount)
+                .Select(c => new CategoryCountDto(c.Name, c.BookCount))
+                .ToListAsync(cancellationToken);
+
+            return new ReadingStatsDto(year, booksPerMonth, topCategories);
         }
 
         public async Task<ServiceResult<ReservationDto>> CreateAsync(
