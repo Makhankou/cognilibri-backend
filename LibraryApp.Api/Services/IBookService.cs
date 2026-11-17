@@ -7,6 +7,7 @@ namespace LibraryApp.Api.Services
     {
         Task<ServiceResult<PagedResultDto<BookCatalogDto>>> GetCatalogAsync(
             int? categoryId,
+            string? search,
             int page,
             int pageSize,
             CancellationToken cancellationToken);
