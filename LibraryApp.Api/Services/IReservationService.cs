@@ -11,6 +11,8 @@ namespace LibraryApp.Api.Services
             string sort,
             CancellationToken cancellationToken);
 
+        Task<ReservationSummaryDto> GetSummaryAsync(string userId, CancellationToken cancellationToken);
+
         Task<ServiceResult<ReservationDto>> CreateAsync(
             CreateReservationRequest request,
             string userId,

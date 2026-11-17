@@ -9,6 +9,8 @@ namespace LibraryApp.Api.Services
     {
         // Must match maxLoanDays in the frontend's Check out modal.
         private const int MaxLoanDays = 30;
+        // "Due soon" on the Dashboard. Must match the frontend's "within 3 days" caption.
+        private const int DueSoonDays = 3;
         private static readonly string[] AllowedSorts = ["recent", "oldest", "title", "return-date"];
 
         // "Today" for the return date: the frontend sends the user's local date,
@@ -75,6 +77,47 @@ namespace LibraryApp.Api.Services
 
             return ServiceResult<PagedResultDto<ReservationListItemDto>>.Success(
                 Paging.Create(rows.Select(ToListItem).ToList(), totalCount, page, pageSize));
+        }
+
+        // The Dashboard's tiles and due banner.
+        public async Task<ReservationSummaryDto> GetSummaryAsync(string userId, CancellationToken cancellationToken)
+        {
+            var today = ToOfficeDate(DateTimeOffset.UtcNow);
+
+            // A user has only a few borrowed books, so they are counted in memory.
+            var borrowed = await _db.Reservations
+                .AsNoTracking()
+                .Where(r => r.UserId == userId && r.ReturnedAt == null)
+                .OrderBy(r => r.PlannedReturnDate)
+                .ThenBy(r => r.Id)
+                .Select(r => new { r.BookItem.Book.Title, r.PlannedReturnDate })
+                .ToListAsync(cancellationToken);
+
+            var loans = borrowed
+                .Select(r => new DueLoanDto(r.Title, r.PlannedReturnDate.DayNumber - today.DayNumber))
+                .ToList();
+
+            var mostUrgent = loans.FirstOrDefault();
+            var isUrgent = mostUrgent is not null && mostUrgent.DaysLeft <= DueSoonDays;
+
+            var thisYearStart = OfficeYearStart(today.Year);
+            var lastYearStart = OfficeYearStart(today.Year - 1);
+            var returned = _db.Reservations
+                .AsNoTracking()
+                .Where(r => r.UserId == userId && r.ReturnedAt != null);
+
+            var readThisYear = await returned.CountAsync(r => r.ReturnedAt >= thisYearStart, cancellationToken);
+            var readLastYear = await returned.CountAsync(
+                r => r.ReturnedAt >= lastYearStart && r.ReturnedAt < thisYearStart,
+                cancellationToken);
+
+            return new ReservationSummaryDto(
+                loans.Count,
+                loans.Count(l => l.DaysLeft >= 0 && l.DaysLeft <= DueSoonDays),
+                loans.Count(l => l.DaysLeft < 0),
+                readThisYear,
+                readLastYear,
+                isUrgent ? mostUrgent : null);
         }
 
         public async Task<ServiceResult<ReservationDto>> CreateAsync(
@@ -349,6 +392,14 @@ namespace LibraryApp.Api.Services
         private static DateOnly ToOfficeDate(DateTimeOffset moment)
         {
             return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, OfficeTimeZone).DateTime);
+        }
+
+        // 1 January 00:00 in office time, so a book returned just after midnight
+        // on New Year's Day counts for the new year.
+        private static DateTimeOffset OfficeYearStart(int year)
+        {
+            var midnight = new DateTime(year, 1, 1);
+            return new DateTimeOffset(midnight, OfficeTimeZone.GetUtcOffset(midnight));
         }
 
         // Reserved or borrowed: both are a reservation that hasn't been returned.
