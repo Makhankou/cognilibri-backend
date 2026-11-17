@@ -227,7 +227,7 @@ namespace LibraryApp.Api.Services
             CancellationToken cancellationToken)
         {
             var rating = request.Rating;
-            var review = string.IsNullOrWhiteSpace(request.Review) ? null : request.Review.Trim();
+            var review = CommentText.Clean(request.Review);
 
             // EnableRetryOnFailure (Program.cs) refuses a user transaction unless the
             // whole unit runs through the execution strategy, so it retries as one.

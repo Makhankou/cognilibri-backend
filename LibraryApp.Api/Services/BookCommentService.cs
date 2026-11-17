@@ -1,10 +1,12 @@
 using LibraryApp.Api.Data;
 using LibraryApp.Api.Dtos;
 using Microsoft.EntityFrameworkCore;
+using LibraryApp.Api.Data.Models;
 
 namespace LibraryApp.Api.Services
 {
-    // Comments are the text part of check-in reviews (BookReview.Comment).
+    // Comments on a book: the text of check-in reviews (ReservationId set) and
+    // comments posted from the book or book item page (ReservationId null).
     // Rating-only reviews have no text and are left out.
     public class BookCommentService : IBookCommentService
     {
@@ -80,6 +82,61 @@ namespace LibraryApp.Api.Services
         private static ServiceResult<PagedResultDto<BookCommentDto>> Fail(ServiceError error)
         {
             return ServiceResult<PagedResultDto<BookCommentDto>>.Failure(error);
+        }
+
+        public async Task<ServiceResult<BookCommentDto>> CreateAsync(
+            int bookId,
+            string text,
+            string userId,
+            string? authorName,
+            CancellationToken cancellationToken)
+        {
+            var clean = CommentText.Clean(text);
+            if (clean is null)
+            {
+                return ServiceResult<BookCommentDto>.Failure(new ServiceError(
+                    ServiceErrorType.Validation,
+                    "Empty comment",
+                    "Write something before posting."));
+            }
+
+            if (clean.Length > CommentText.MaxLength)
+            {
+                return ServiceResult<BookCommentDto>.Failure(new ServiceError(
+                    ServiceErrorType.Validation,
+                    "Comment too long",
+                    $"A comment can be at most {CommentText.MaxLength} characters."));
+            }
+
+            if (!await _db.Books.AnyAsync(b => b.Id == bookId, cancellationToken))
+            {
+                return ServiceResult<BookCommentDto>.Failure(new ServiceError(
+                    ServiceErrorType.NotFound,
+                    "Book not found",
+                    "This book doesn't exist or has been removed."));
+            }
+
+            // A posted comment: no reservation and no rating (the check constraints enforce both).
+            var comment = new BookReview
+            {
+                BookId = bookId,            // AC 3: the correct book
+                ReservationId = null,
+                UserId = userId,            // AC 3: the logged-in user
+                AuthorName = authorName,
+                Rating = null,
+                Comment = clean,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+
+            _db.BookReviews.Add(comment);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            return ServiceResult<BookCommentDto>.Success(new BookCommentDto(
+                comment.Id,
+                comment.AuthorName ?? UnknownAuthor,
+                null,
+                comment.CreatedAt,
+                comment.Comment));
         }
     }
 }

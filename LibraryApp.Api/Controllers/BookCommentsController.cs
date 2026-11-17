@@ -1,10 +1,11 @@
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Identity.Web;
 
 namespace LibraryApp.Api.Controllers
 {
-    // Comments on a book's detail page. Any signed-in user (fallback policy).
+    // Comments on a book's detail page and book item pages. Any signed-in user (fallback policy).
     [Route("api/books/{bookId:int}/comments")]
     public class BookCommentsController : ApiControllerBase
     {
@@ -32,6 +33,34 @@ namespace LibraryApp.Api.Controllers
 
             return result.IsSuccess
                 ? Ok(result.Value)
+                : ToProblem(result.Error);
+        }
+
+        // POST /api/books/5/comments   { "text": "Great book!" }
+        [HttpPost]
+        [ProducesResponseType<BookCommentDto>(StatusCodes.Status201Created)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<BookCommentDto>> Create(
+            int bookId,
+            CreateBookCommentRequest request,
+            CancellationToken cancellationToken)
+        {
+            // The Entra object id: stable per user, unlike the email or display name.
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            // "name" is the display name Entra ID puts in the access token (as at check-in).
+            var authorName = User.FindFirst("name")?.Value;
+
+            var result = await _comments.CreateAsync(bookId, request.Text, userId, authorName, cancellationToken);
+
+            return result.IsSuccess
+                ? StatusCode(StatusCodes.Status201Created, result.Value)
                 : ToProblem(result.Error);
         }
     }

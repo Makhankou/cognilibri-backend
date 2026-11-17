@@ -10,5 +10,12 @@ namespace LibraryApp.Api.Services
             int pageSize,
             string sort,
             CancellationToken cancellationToken);
+
+        Task<ServiceResult<BookCommentDto>> CreateAsync(
+            int bookId,
+            string text,
+            string userId,
+            string? authorName,
+            CancellationToken cancellationToken);
     }
 }
