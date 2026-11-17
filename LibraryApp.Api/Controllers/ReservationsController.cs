@@ -54,6 +54,21 @@ namespace LibraryApp.Api.Controllers
             return Ok(await _reservations.GetSummaryAsync(userId, cancellationToken));
         }
 
+        // The Dashboard's reading charts for the signed-in user.
+        [HttpGet("reading-stats")]
+        [ProducesResponseType<ReadingStatsDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<ReadingStatsDto>> GetReadingStats(CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reservations.GetReadingStatsAsync(userId, cancellationToken));
+        }
+
         // Called by Confirm reservation in the Check out modal.
         [HttpPost]
         [ProducesResponseType<ReservationDto>(StatusCodes.Status201Created)]
