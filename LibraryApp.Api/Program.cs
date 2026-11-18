@@ -9,6 +9,7 @@ using Scalar.AspNetCore;
 using LibraryApp.Api.Extensions;
 using PdfSharp.Fonts;
 using LibraryApp.Api.Services;
+using LibraryApp.Api.Helpers;
 using Hangfire;
 
 // Windows: PDFsharp keeps using the real Windows fonts, so nothing changes there.

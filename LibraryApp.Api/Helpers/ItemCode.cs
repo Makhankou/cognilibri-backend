@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace LibraryApp.Api.Services
+namespace LibraryApp.Api.Helpers
 {
     // The code printed on a copy's label (PSF2F-71): 6 random characters plus a
     // check character, stored as "K7M2X9R" and shown as "K7M-2X9R".

@@ -1,4 +1,4 @@
-namespace LibraryApp.Api.Services
+namespace LibraryApp.Api.Helpers
 {
     // Dates the members see (return dates, "today") are office dates, while the
     // server runs in UTC. The offices are in Lithuania and Poland.

@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Net.Mail;
 using HandlebarsDotNet;
 using LibraryApp.Api.Data;
+using LibraryApp.Api.Helpers;
+using LibraryApp.Api.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 

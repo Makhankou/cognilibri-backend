@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Services
+namespace LibraryApp.Api.Options
 {
     // The "Smtp" config section: where reminder emails are sent from. Locally a
     // dev SMTP tool (e.g. smtp4dev) catches them, so no credentials are needed.

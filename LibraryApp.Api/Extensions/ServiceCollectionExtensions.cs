@@ -1,3 +1,4 @@
+using LibraryApp.Api.Options;
 using LibraryApp.Api.Services;
 
 namespace LibraryApp.Api.Extensions

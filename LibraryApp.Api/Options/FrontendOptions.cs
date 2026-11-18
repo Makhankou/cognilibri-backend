@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Services
+namespace LibraryApp.Api.Options
 {
     // The "Frontend" config section. Deployed values come from the App Service
     // settings (Frontend__BaseUrl).
