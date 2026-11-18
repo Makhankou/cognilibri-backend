@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Mail;
 using HandlebarsDotNet;
 using LibraryApp.Api.Data;
@@ -55,7 +56,12 @@ namespace LibraryApp.Api.Services
                     r.PlannedReturnDate))
                 .ToListAsync(cancellationToken);
 
-            using var smtpClient = new SmtpClient(_smtp.Host, _smtp.Port);
+            using var smtpClient = new SmtpClient(_smtp.Host, _smtp.Port) { EnableSsl = _smtp.EnableSsl };
+            if (!string.IsNullOrEmpty(_smtp.Password))
+            {
+                smtpClient.Credentials = new NetworkCredential(_smtp.FromAddress, _smtp.Password);
+            }
+
             var failedCount = 0;
 
             foreach (var loan in loans)
