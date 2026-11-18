@@ -10,11 +10,11 @@ namespace LibraryApp.Api.Controllers
 {
     [Authorize]
     [Route("api/[controller]")]
-    public class AccountController : ApiControllerBase
+    public class UsersController : ApiControllerBase
     {
         private readonly IUserSettingsService _userSettings;
 
-        public AccountController(IUserSettingsService userSettings)
+        public UsersController(IUserSettingsService userSettings)
         {
             _userSettings = userSettings;
         }
