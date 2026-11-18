@@ -10,6 +10,9 @@ namespace LibraryApp.Api.Data.Models
         public int ReservationId { get; set; }
         public Reservation Reservation { get; set; } = null!;
         public string UserId { get; set; } = string.Empty;
+        // The reviewer's display name from the token at check-in. Null on reviews
+        // written before names were saved.
+        public string? AuthorName { get; set; }
         // 1-5, or null when only a comment was left.
         public int? Rating { get; set; }
         public string? Comment { get; set; }

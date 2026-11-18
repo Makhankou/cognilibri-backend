@@ -21,6 +21,7 @@ namespace LibraryApp.Api.Services
 
         public async Task<ServiceResult<PagedResultDto<BookCatalogDto>>> GetCatalogAsync(
             int? categoryId,
+            string? search,
             int page,
             int pageSize,
             CancellationToken cancellationToken)
@@ -60,6 +61,13 @@ namespace LibraryApp.Api.Services
             if (categoryId.HasValue)
             {
                 query = query.Where(b => b.Categories.Any(c => c.Id == categoryId.Value));
+            }
+
+            var trimmedSearch = search?.Trim();
+            if (!string.IsNullOrEmpty(trimmedSearch))
+            {
+                var normalizedSearch = trimmedSearch.ToLower();
+                query = query.Where(b => b.Title.ToLower().Contains(normalizedSearch) || (b.Author != null && b.Author.ToLower().Contains(normalizedSearch)));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);

@@ -22,11 +22,12 @@ namespace LibraryApp.Api.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<PagedResultDto<BookCatalogDto>>> GetCatalog(
             [FromQuery] int? categoryId,
+            [FromQuery] string? search,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 24,
             CancellationToken cancellationToken = default)
         {
-            var result = await _books.GetCatalogAsync(categoryId, page, pageSize, cancellationToken);
+            var result = await _books.GetCatalogAsync(categoryId, search, page, pageSize, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)

@@ -40,6 +40,36 @@ namespace LibraryApp.Api.Controllers
                 : ToProblem(result.Error);
         }
 
+        // The Dashboard's tiles and due banner for the signed-in user.
+        [HttpGet("summary")]
+        [ProducesResponseType<ReservationSummaryDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<ReservationSummaryDto>> GetSummary(CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reservations.GetSummaryAsync(userId, cancellationToken));
+        }
+
+        // The Dashboard's reading charts for the signed-in user.
+        [HttpGet("reading-stats")]
+        [ProducesResponseType<ReadingStatsDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<ReadingStatsDto>> GetReadingStats(CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reservations.GetReadingStatsAsync(userId, cancellationToken));
+        }
+
         // Called by Confirm reservation in the Check out modal.
         [HttpPost]
         [ProducesResponseType<ReservationDto>(StatusCodes.Status201Created)]
@@ -86,8 +116,10 @@ namespace LibraryApp.Api.Controllers
             {
                 return Unauthorized();
             }
+            // "name" is the display name Entra ID puts in the access token.
+            var authorName = User.FindFirst("name")?.Value;
 
-            var result = await _reservations.CheckInAsync(id, request, userId, cancellationToken);
+            var result = await _reservations.CheckInAsync(id, request, userId, authorName, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)

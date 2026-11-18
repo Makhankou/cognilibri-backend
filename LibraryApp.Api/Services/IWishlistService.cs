@@ -10,5 +10,6 @@ namespace LibraryApp.Api.Services
             int pageSize,
             string sort,
             CancellationToken cancellationToken);
+        Task<WishlistVoteResponseDto> ToggleVoteAsync(int wishlistRequestId, string userId, CancellationToken ct = default);
     }
 }

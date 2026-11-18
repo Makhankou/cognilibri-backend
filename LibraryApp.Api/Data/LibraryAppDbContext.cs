@@ -249,6 +249,7 @@ namespace LibraryApp.Api.Data
             {
                 entity.Property(r => r.UserId).IsRequired().HasMaxLength(200);
                 entity.Property(r => r.Comment).HasMaxLength(1000);
+                entity.Property(r => r.AuthorName).HasMaxLength(200);
                 entity.Property(r => r.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
                 entity.ToTable(t => t.HasCheckConstraint("CK_BookReviews_Rating", "[Rating] BETWEEN 1 AND 5"));
 
