@@ -2,6 +2,7 @@ using LibraryApp.Api.Data;
 using LibraryApp.Api.Dtos;
 using Microsoft.EntityFrameworkCore;
 using LibraryApp.Api.Data.Models;
+using LibraryApp.Api.Extensions;
 
 namespace LibraryApp.Api.Services
 {
@@ -16,6 +17,9 @@ namespace LibraryApp.Api.Services
         private const string UnknownAuthor = "Library member";
 
         private readonly LibraryAppDbContext _db;
+
+        // Same as the BookReviews.Comment column and CreateBookCommentRequest.Text.
+        private const int MaxCommentLength = 1000;
 
         public BookCommentService(LibraryAppDbContext db)
         {
@@ -91,7 +95,7 @@ namespace LibraryApp.Api.Services
             string? authorName,
             CancellationToken cancellationToken)
         {
-            var clean = CommentText.Clean(text);
+            var clean = text.ToPlainText();
             if (clean is null)
             {
                 return ServiceResult<BookCommentDto>.Failure(new ServiceError(
@@ -100,12 +104,12 @@ namespace LibraryApp.Api.Services
                     "Write something before posting."));
             }
 
-            if (clean.Length > CommentText.MaxLength)
+            if (clean.Length > MaxCommentLength)
             {
                 return ServiceResult<BookCommentDto>.Failure(new ServiceError(
                     ServiceErrorType.Validation,
                     "Comment too long",
-                    $"A comment can be at most {CommentText.MaxLength} characters."));
+                    $"A comment can be at most {MaxCommentLength} characters."));
             }
 
             if (!await _db.Books.AnyAsync(b => b.Id == bookId, cancellationToken))
