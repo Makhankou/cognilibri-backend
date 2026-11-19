@@ -15,7 +15,8 @@ namespace LibraryApp.Api.Controllers
             _reservations = reservations;
         }
 
-        // The signed-in user's own reservations, for the My reservations page.
+        // The signed-in user's own reservations, for the My reservations page and
+        // the Dashboard's My reservations card (status=borrowed).
         [HttpGet]
         [ProducesResponseType<PagedResultDto<ReservationListItemDto>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -24,6 +25,7 @@ namespace LibraryApp.Api.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
             [FromQuery] string sort = "recent",
+            [FromQuery] string? status = null,
             CancellationToken cancellationToken = default)
         {
             var userId = User.GetObjectId();
@@ -32,7 +34,7 @@ namespace LibraryApp.Api.Controllers
                 return Unauthorized();
             }
 
-            var result = await _reservations.GetForUserAsync(userId, page, pageSize, sort, cancellationToken);
+            var result = await _reservations.GetForUserAsync(userId, page, pageSize, sort, status, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)

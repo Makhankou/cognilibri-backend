@@ -9,6 +9,7 @@ namespace LibraryApp.Api.Services
             int page,
             int pageSize,
             string sort,
+            string? status,
             CancellationToken cancellationToken);
 
         Task<ReservationSummaryDto> GetSummaryAsync(string userId, CancellationToken cancellationToken);

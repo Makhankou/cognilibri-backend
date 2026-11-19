@@ -14,6 +14,8 @@ namespace LibraryApp.Api.Services
         private const int DueSoonDays = 3;
         private const int MonthsInYear = 12;
         private const int TopCategoryCount = 5;
+        // The only status filter: the Dashboard's My reservations card lists books not yet returned.
+        private const string BorrowedStatus = "borrowed";
         private static readonly string[] AllowedSorts = ["recent", "oldest", "title", "return-date"];
 
         // "Today" for the return date: the frontend sends the user's local date,
@@ -32,6 +34,7 @@ namespace LibraryApp.Api.Services
             int page,
             int pageSize,
             string sort,
+            string? status,
             CancellationToken cancellationToken)
         {
             var pagingError = Paging.Validate(page, pageSize);
@@ -49,9 +52,23 @@ namespace LibraryApp.Api.Services
                     $"sort must be one of: {string.Join(", ", AllowedSorts)}."));
             }
 
+            var normalizedStatus = status?.Trim().ToLowerInvariant();
+            if (normalizedStatus is not null && normalizedStatus != BorrowedStatus)
+            {
+                return ServiceResult<PagedResultDto<ReservationListItemDto>>.Failure(new ServiceError(
+                    ServiceErrorType.Validation,
+                    "Invalid status",
+                    $"status must be: {BorrowedStatus}."));
+            }
+
             var reservations = _db.Reservations
                 .AsNoTracking()
                 .Where(r => r.UserId == userId);
+
+            if (normalizedStatus == BorrowedStatus)
+            {
+                reservations = reservations.Where(r => r.ReturnedAt == null);
+            }
 
             var totalCount = await reservations.CountAsync(cancellationToken);
 
@@ -67,6 +84,7 @@ namespace LibraryApp.Api.Services
                     .ThenBy(r => r.Id),
                 "return-date" => reservations
                     .OrderBy(r => r.PlannedReturnDate)
+                    .ThenBy(r => r.BookItem.Book.Title)
                     .ThenBy(r => r.Id),
                 _ => reservations // recent
                     .OrderByDescending(r => r.ReservedAt)
