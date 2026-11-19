@@ -19,6 +19,7 @@ namespace LibraryApp.Api.Extensions
                 .ValidateOnStart();
 
             services.AddScoped<IBookCommentService, BookCommentService>();
+            services.AddScoped<IUserSettingsService, UserSettingsService>();
 
             return services;
         }

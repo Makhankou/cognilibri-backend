@@ -764,6 +764,47 @@ namespace LibraryApp.Api.Data.Migrations
                     b.ToTable("Reservations");
                 });
 
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.UserSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("NotifyReturnDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("NotifyWaitlistAvailable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("NotifyWishlistAvailable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("UserSettings", (string)null);
+                });
+
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -907,6 +948,17 @@ namespace LibraryApp.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("BookItem");
+                });
+
+            modelBuilder.Entity("LibraryApp.Api.Data.Models.UserSetting", b =>
+                {
+                    b.HasOne("LibraryApp.Api.Data.Models.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Location");
                 });
 
             modelBuilder.Entity("LibraryApp.Api.Data.Models.WishlistVote", b =>
