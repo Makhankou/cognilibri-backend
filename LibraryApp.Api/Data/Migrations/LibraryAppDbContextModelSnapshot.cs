@@ -595,7 +595,7 @@ namespace LibraryApp.Api.Data.Migrations
                     b.Property<int?>("Rating")
                         .HasColumnType("int");
 
-                    b.Property<int>("ReservationId")
+                    b.Property<int?>("ReservationId")
                         .HasColumnType("int");
 
                     b.Property<string>("UserId")
@@ -608,11 +608,16 @@ namespace LibraryApp.Api.Data.Migrations
                     b.HasIndex("BookId");
 
                     b.HasIndex("ReservationId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ReservationId] IS NOT NULL");
 
                     b.ToTable("BookReviews", t =>
                         {
+                            t.HasCheckConstraint("CK_BookReviews_HasContent", "[Rating] IS NOT NULL OR [Comment] IS NOT NULL");
+
                             t.HasCheckConstraint("CK_BookReviews_Rating", "[Rating] BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_BookReviews_RatingNeedsReservation", "[ReservationId] IS NOT NULL OR [Rating] IS NULL");
                         });
                 });
 
@@ -886,8 +891,7 @@ namespace LibraryApp.Api.Data.Migrations
                     b.HasOne("LibraryApp.Api.Data.Models.Reservation", "Reservation")
                         .WithMany()
                         .HasForeignKey("ReservationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Book");
 
