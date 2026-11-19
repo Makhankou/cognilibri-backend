@@ -200,6 +200,9 @@ namespace LibraryApp.Api.Data
                 entity.Property(r => r.CoverUrl).HasMaxLength(500);
                 entity.Property(r => r.RequestedByUserId).IsRequired().HasMaxLength(200);
 
+                // Limit ISBN value to 50 characters, which is enough for ISBN-13 with hyphens and spaces.
+                entity.Property(r => r.Isbn).HasMaxLength(50);
+
                 // Store the status as text ("Open", "Ordered"...) so it's readable in the database.
                 entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
 

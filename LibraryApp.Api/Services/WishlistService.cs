@@ -87,6 +87,57 @@ namespace LibraryApp.Api.Services
                 Paging.Create(items, totalCount, page, pageSize));
         }
 
+        public async Task<ServiceResult<WishlistItemDto>> CreateWishlistRequestAsync(
+            CreateWishlistRequest request,
+            string userId,
+            CancellationToken cancellationToken)
+        {
+            if (!string.IsNullOrWhiteSpace(request.Isbn))
+            {
+                var cleanIsbn = request.Isbn.Replace("-", "").Replace(" ", "").ToLowerInvariant();
+                var duplicateExists = await _db.WishlistRequests
+                    .AnyAsync(r => r.RequestedByUserId == userId &&
+                                   r.Status == WishlistRequestStatus.Open &&
+                                   r.Isbn != null &&
+                                   r.Isbn.Replace("-", "").Replace(" ", "").ToLower() == cleanIsbn,
+                              cancellationToken);
+
+                if (duplicateExists)
+                {
+                    return ServiceResult<WishlistItemDto>.Failure(new ServiceError(
+                        ServiceErrorType.Conflict,
+                        "Already in the Wishlist",
+                        $"A book with ISBN '{request.Isbn}' already exists in your wishlist."));
+                }
+            }
+
+            var newRequest = new WishlistRequest
+            {
+                Title = request.Title.Trim(),
+                Author = request.Author.Trim(),
+                Isbn = string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim(),
+                CoverUrl = null,
+                Status = WishlistRequestStatus.Open,
+                RequestedAt = DateTimeOffset.UtcNow,
+                RequestedByUserId = userId
+            };
+
+            _db.WishlistRequests.Add(newRequest);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            var createdDto = new WishlistItemDto(
+                newRequest.Id,
+                newRequest.Title,
+                newRequest.Author,
+                newRequest.CoverUrl,
+                VoteCount: 0,
+                HasVoted: false,
+                newRequest.RequestedAt
+            );
+
+            return ServiceResult<WishlistItemDto>.Success(createdDto);
+        }
+
         private static ServiceResult<PagedResultDto<WishlistItemDto>> Fail(ServiceError error)
         {
             return ServiceResult<PagedResultDto<WishlistItemDto>>.Failure(error);
