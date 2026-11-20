@@ -16,6 +16,7 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IDueReminderService, DueReminderService>();
             services.AddScoped<IBookCommentService, BookCommentService>();
             services.AddScoped<IUserSettingsService, UserSettingsService>();
+            services.AddHttpClient<IBookLookupService, BookLookupService>();
 
             services.AddOptions<FrontendOptions>()
                 .BindConfiguration("Frontend")
