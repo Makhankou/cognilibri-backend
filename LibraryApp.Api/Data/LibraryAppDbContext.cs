@@ -16,6 +16,7 @@ namespace LibraryApp.Api.Data
         public DbSet<WishlistVote> WishlistVotes { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
         public DbSet<BookReview> BookReviews { get; set; }
+        public DbSet<UserSetting> UserSettings {  get; set; }
 
         public LibraryAppDbContext(DbContextOptions<LibraryAppDbContext> options) : base(options)
         {
@@ -199,6 +200,9 @@ namespace LibraryApp.Api.Data
                 entity.Property(r => r.CoverUrl).HasMaxLength(500);
                 entity.Property(r => r.RequestedByUserId).IsRequired().HasMaxLength(200);
 
+                // Limit ISBN value to 50 characters, which is enough for ISBN-13 with hyphens and spaces.
+                entity.Property(r => r.Isbn).HasMaxLength(50);
+
                 // Store the status as text ("Open", "Ordered"...) so it's readable in the database.
                 entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
 
@@ -251,15 +255,43 @@ namespace LibraryApp.Api.Data
                 entity.Property(r => r.Comment).HasMaxLength(1000);
                 entity.Property(r => r.AuthorName).HasMaxLength(200);
                 entity.Property(r => r.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
-                entity.ToTable(t => t.HasCheckConstraint("CK_BookReviews_Rating", "[Rating] BETWEEN 1 AND 5"));
+                entity.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_BookReviews_Rating", "[Rating] BETWEEN 1 AND 5");
+                    // Only a check-in can rate: Book.Rating is updated incrementally at check-in,
+                    // so a rating without a reservation would make the average wrong.
+                    t.HasCheckConstraint("CK_BookReviews_RatingNeedsReservation",
+                        "[ReservationId] IS NOT NULL OR [Rating] IS NULL");
+                    // No empty rows: a review has a rating or a comment, a posted comment has a comment.
+                    t.HasCheckConstraint("CK_BookReviews_HasContent",
+                        "[Rating] IS NOT NULL OR [Comment] IS NOT NULL");
+                });
 
-                entity.HasOne(r => r.Book).WithMany()
-                    .HasForeignKey(r => r.BookId).OnDelete(DeleteBehavior.Cascade);
                 // Restrict: SQL Server rejects a second cascade path to the same table.
                 entity.HasOne(r => r.Reservation).WithMany()
-                    .HasForeignKey(r => r.ReservationId).OnDelete(DeleteBehavior.Restrict);
+                    .HasForeignKey(r => r.ReservationId)
+                    .IsRequired(false)
+                    .OnDelete(DeleteBehavior.Restrict);
 
-                entity.HasIndex(r => r.ReservationId).IsUnique();
+                // Still one review per reservation. The filter is needed because SQL Server treats
+                // NULLs as equal in a unique index, and many posted comments have no reservation.
+                entity.HasIndex(r => r.ReservationId)
+                    .IsUnique()
+                    .HasFilter("[ReservationId] IS NOT NULL");
+            });
+
+            modelBuilder.Entity<UserSetting>(entity =>
+            {
+                entity.ToTable("UserSettings");
+
+                entity.Property(e => e.UserId).HasMaxLength(200).IsRequired();
+                entity.HasIndex(e => e.UserId).IsUnique();
+
+                entity.Property(e => e.NotifyReturnDate).HasDefaultValue(false);
+                entity.Property(e => e.NotifyWaitlistAvailable).HasDefaultValue(false);
+                entity.Property(e => e.NotifyWishlistAvailable).HasDefaultValue(false);
+
+                entity.HasOne(e => e.Location).WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
             });
         }
     }

@@ -15,6 +15,7 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IQrLabelService, QrLabelService>();
             services.AddScoped<IDueReminderService, DueReminderService>();
             services.AddScoped<IBookCommentService, BookCommentService>();
+            services.AddScoped<IUserSettingsService, UserSettingsService>();
 
             services.AddOptions<FrontendOptions>()
                 .BindConfiguration("Frontend")

@@ -5,6 +5,7 @@ namespace LibraryApp.Api.Data.Models
         public int Id { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Author { get; set; } = string.Empty;
+        public string? Isbn { get; set; }
         public string? CoverUrl { get; set; }
         public WishlistRequestStatus Status { get; set; } = WishlistRequestStatus.Open;
         public DateTimeOffset RequestedAt { get; set; }

@@ -41,6 +41,31 @@ namespace LibraryApp.Api.Controllers
                 : ToSimpleProblem(result.Error);
         }
 
+        [HttpPost]
+        [ProducesResponseType(typeof(WishlistItemDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Create(
+            [FromBody] CreateWishlistRequest request,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _wishlist.CreateWishlistRequestAsync(request, userId, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return ToProblem(result.Error);
+            }
+
+            return CreatedAtAction(nameof(GetWishlist), new { id = result.Value!.Id }, result.Value);
+        }
+
         [HttpPost("{id:int}/vote")]
         [Authorize]
         [ProducesResponseType(typeof(WishlistVoteResponseDto), StatusCodes.Status200OK)]

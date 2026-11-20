@@ -3,6 +3,7 @@ using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Helpers;
 using Microsoft.EntityFrameworkCore;
+using LibraryApp.Api.Extensions;
 
 namespace LibraryApp.Api.Services
 {
@@ -308,7 +309,7 @@ namespace LibraryApp.Api.Services
             CancellationToken cancellationToken)
         {
             var rating = request.Rating;
-            var review = string.IsNullOrWhiteSpace(request.Review) ? null : request.Review.Trim();
+            var review = request.Review.ToPlainText();
 
             // EnableRetryOnFailure (Program.cs) refuses a user transaction unless the
             // whole unit runs through the execution strategy, so it retries as one.
