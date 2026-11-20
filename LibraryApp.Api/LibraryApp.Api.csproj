@@ -8,6 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Handlebars.Net" Version="2.4.3" />
+    <!-- Hangfire is LGPL-3.0: fine to use as an unmodified NuGet package, which doesn't
+         make this app LGPL. Don't copy or change Hangfire's own source in this repo. -->
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageReference Include="Hangfire.SqlServer" Version="1.8.25" />
     <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="3.1.2" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
@@ -37,6 +42,7 @@
 
   <ItemGroup>
     <None Include="Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="EmailTemplates\*.hbs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

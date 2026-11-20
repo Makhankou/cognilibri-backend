@@ -1,6 +1,7 @@
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Services;
 
-namespace LibraryApp.Api.Services
+namespace LibraryApp.Api.Helpers
 {
     // Shared page/pageSize rules for every paged list, so all of them reject the
     // same requests with the same errors.

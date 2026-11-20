@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -86,7 +87,12 @@ namespace LibraryApp.Api.Controllers
             {
                 return Unauthorized();
             }
-            var result = await _reservations.CreateAsync(request, userId, cancellationToken);
+            // Saved for the due-date reminder email. The API's tokens are v1.0, which carry
+            // the sign-in email as "upn" (mapped to ClaimTypes.Upn), not "preferred_username".
+            var userEmail = User.FindFirst(ClaimTypes.Upn)?.Value;
+            var userName = User.FindFirst("name")?.Value;
+
+            var result = await _reservations.CreateAsync(request, userId, userEmail, userName, cancellationToken);
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)

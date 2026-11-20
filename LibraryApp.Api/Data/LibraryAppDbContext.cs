@@ -229,6 +229,9 @@ namespace LibraryApp.Api.Data
             modelBuilder.Entity<Reservation>(entity =>
             {
                 entity.Property(r => r.UserId).IsRequired().HasMaxLength(200);
+                // 320 is the longest valid email address.
+                entity.Property(r => r.UserEmail).HasMaxLength(320);
+                entity.Property(r => r.UserName).HasMaxLength(200);
                 // UTC, like Book.CreatedAt.
                 entity.Property(r => r.ReservedAt).HasDefaultValueSql("SYSUTCDATETIME()");
 

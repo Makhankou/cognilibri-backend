@@ -1,3 +1,4 @@
+using LibraryApp.Api.Options;
 using LibraryApp.Api.Services;
 
 namespace LibraryApp.Api.Extensions
@@ -12,14 +13,19 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IWishlistService, WishlistService>();
             services.AddScoped<IReservationService, ReservationService>();
             services.AddScoped<IQrLabelService, QrLabelService>();
+            services.AddScoped<IDueReminderService, DueReminderService>();
+            services.AddScoped<IBookCommentService, BookCommentService>();
+            services.AddScoped<IUserSettingsService, UserSettingsService>();
 
             services.AddOptions<FrontendOptions>()
                 .BindConfiguration("Frontend")
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
-            services.AddScoped<IBookCommentService, BookCommentService>();
-            services.AddScoped<IUserSettingsService, UserSettingsService>();
+            services.AddOptions<SmtpOptions>()
+                .BindConfiguration("Smtp")
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
 
             return services;
         }

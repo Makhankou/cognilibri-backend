@@ -1,6 +1,7 @@
 using LibraryApp.Api.Data;
 using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Helpers;
 using Microsoft.EntityFrameworkCore;
 using LibraryApp.Api.Extensions;
 
@@ -15,10 +16,6 @@ namespace LibraryApp.Api.Services
         private const int MonthsInYear = 12;
         private const int TopCategoryCount = 5;
         private static readonly string[] AllowedSorts = ["recent", "oldest", "title", "return-date"];
-
-        // "Today" for the return date: the frontend sends the user's local date,
-        // and the server runs in UTC. The offices are in Lithuania and Poland.
-        private static readonly TimeZoneInfo OfficeTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
 
         private readonly LibraryAppDbContext _db;
 
@@ -85,7 +82,7 @@ namespace LibraryApp.Api.Services
         // The Dashboard's tiles and due banner.
         public async Task<ReservationSummaryDto> GetSummaryAsync(string userId, CancellationToken cancellationToken)
         {
-            var today = ToOfficeDate(DateTimeOffset.UtcNow);
+            var today = OfficeTime.Today();
 
             // A user has only a few borrowed books, so they are counted in memory.
             var borrowed = await _db.Reservations
@@ -126,7 +123,7 @@ namespace LibraryApp.Api.Services
         // The Dashboard's Books read per month and Favorite categories charts.
         public async Task<ReadingStatsDto> GetReadingStatsAsync(string userId, CancellationToken cancellationToken)
         {
-            var year = ToOfficeDate(DateTimeOffset.UtcNow).Year;
+            var year = OfficeTime.Today().Year;
             var yearStart = OfficeYearStart(year);
             var returnedThisYear = _db.Reservations
                 .AsNoTracking()
@@ -141,7 +138,7 @@ namespace LibraryApp.Api.Services
             var booksPerMonth = new int[MonthsInYear];
             foreach (var returnedAt in returnDates)
             {
-                booksPerMonth[ToOfficeDate(returnedAt).Month - 1]++;
+                booksPerMonth[OfficeTime.ToDate(returnedAt).Month - 1]++;
             }
 
             var topCategories = await returnedThisYear
@@ -161,6 +158,8 @@ namespace LibraryApp.Api.Services
         public async Task<ServiceResult<ReservationDto>> CreateAsync(
             CreateReservationRequest request,
             string userId,
+            string? userEmail,
+            string? userName,
             CancellationToken cancellationToken)
         {
             var itemCode = ItemCode.Normalize(request.ItemCode);
@@ -226,6 +225,8 @@ namespace LibraryApp.Api.Services
             {
                 BookItemId = item.Id,
                 UserId = userId,
+                UserEmail = userEmail,
+                UserName = userName,
                 PlannedReturnDate = plannedReturnDate
             };
             _db.Reservations.Add(reservation);
@@ -407,12 +408,13 @@ namespace LibraryApp.Api.Services
                 row.Office,
                 row.ReturnedAt is null ? "Borrowed" : "Returned",
                 row.ReservedAt,
-                row.ReturnedAt is null ? row.PlannedReturnDate : ToOfficeDate(row.ReturnedAt.Value));
+                row.ReturnedAt is null ? row.PlannedReturnDate : OfficeTime.ToDate(row.ReturnedAt.Value));
         }
 
         private static ServiceError? CheckPlannedReturnDate(DateOnly plannedReturnDate)
         {
-            var today = ToOfficeDate(DateTimeOffset.UtcNow);
+            // The frontend sends the user's local date, so compare with the office date.
+            var today = OfficeTime.Today();
 
             if (plannedReturnDate < today)
             {
@@ -427,17 +429,12 @@ namespace LibraryApp.Api.Services
             return null;
         }
 
-        private static DateOnly ToOfficeDate(DateTimeOffset moment)
-        {
-            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, OfficeTimeZone).DateTime);
-        }
-
         // 1 January 00:00 in office time, so a book returned just after midnight
         // on New Year's Day counts for the new year.
         private static DateTimeOffset OfficeYearStart(int year)
         {
             var midnight = new DateTime(year, 1, 1);
-            return new DateTimeOffset(midnight, OfficeTimeZone.GetUtcOffset(midnight));
+            return new DateTimeOffset(midnight, OfficeTime.Zone.GetUtcOffset(midnight));
         }
 
         // Reserved or borrowed: both are a reservation that hasn't been returned.

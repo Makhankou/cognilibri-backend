@@ -1,4 +1,6 @@
 using LibraryApp.Api.Data;
+using LibraryApp.Api.Helpers;
+using LibraryApp.Api.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PdfSharp.Drawing;
