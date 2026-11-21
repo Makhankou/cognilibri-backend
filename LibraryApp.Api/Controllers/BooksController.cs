@@ -116,14 +116,25 @@ namespace LibraryApp.Api.Controllers
             return File(cover.Content, cover.ContentType);
         }
 
-           // Resolves a QR label's item code to its copy.
-           [HttpGet("/api/items/by-code/{code}")]
-           [ProducesResponseType<BookItemLocatorDto>(StatusCodes.Status200OK)]
-           [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-           public async Task<ActionResult<BookItemLocatorDto>> FindItemByCode(string code, CancellationToken ct)
-           {
-               var result = await _books.FindItemByCodeAsync(code, ct);
-               return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
-           }
+        // Resolves a QR label's item code to its copy.
+        [HttpGet("/api/items/by-code/{code}")]
+        [ProducesResponseType<BookItemLocatorDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<BookItemLocatorDto>> FindItemByCode(string code, CancellationToken ct)
+        {
+            var result = await _books.FindItemByCodeAsync(code, ct);
+            return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+        }
+
+
+        // Resolves a QR label's item code to its copy.
+        [HttpGet("/api/books/by-isbn")]
+        [ProducesResponseType<BookItemLocatorDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<BookExternalDetailsDto>> GetExternalBook(string isbn, CancellationToken ct)
+        {
+            var result = await _books.GetExternalBook(isbn, ct);
+            return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error);
+        }
     }
 }

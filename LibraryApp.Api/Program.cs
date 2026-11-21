@@ -1,16 +1,18 @@
-using LibraryApp.Api.Controllers;
+using Hangfire;
 using LibraryApp.Api.Authentication;
+using LibraryApp.Api.Controllers;
 using LibraryApp.Api.Data;
+using LibraryApp.Api.Extensions;
+using LibraryApp.Api.Helpers;
+using LibraryApp.Api.Options;
+using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
-using Scalar.AspNetCore;
-using LibraryApp.Api.Extensions;
 using PdfSharp.Fonts;
-using LibraryApp.Api.Services;
-using LibraryApp.Api.Helpers;
-using Hangfire;
+using Scalar.AspNetCore;
 
 // Windows: PDFsharp keeps using the real Windows fonts, so nothing changes there.
 // macOS/Linux: there is no system font support, so use the bundled font.
@@ -118,6 +120,16 @@ builder.Services.AddAuthorization(options =>
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi("internal", options =>
     options.AddDocumentTransformer<EntraIdSecuritySchemeTransformer>());
+
+builder.Services.Configure<GoogleBooksOptions>(builder.Configuration.GetSection("GoogleBooks"));
+
+builder.Services.AddHttpClient<IGoogleBooksService, GoogleBooksService>((sp, client) =>
+{
+    var opts = sp.GetRequiredService<IOptions<GoogleBooksOptions>>().Value;
+    client.BaseAddress = new Uri(opts.BaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
 
 var app = builder.Build();
 
