@@ -10,7 +10,5 @@ namespace LibraryApp.Api.Services
         // of sending the same reminders a second time.
         [DisableConcurrentExecution(timeoutInSeconds: 10 * 60)]
         Task SendDueRemindersAsync(CancellationToken cancellationToken);
-
-        Task SendEmail(CancellationToken cancellationToken);
     }
 }
