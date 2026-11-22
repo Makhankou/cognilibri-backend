@@ -16,6 +16,8 @@ namespace LibraryApp.Api.Options
         [EmailAddress]
         public string FromAddress { get; set; } = string.Empty;
 
+        public string? UserName { get; set; } = string.Empty;
+
         // Signs in as FromAddress. Empty locally. Deployed it comes only from the
         // App Setting Smtp__Password, never from an appsettings file.
         public string? Password { get; set; }
