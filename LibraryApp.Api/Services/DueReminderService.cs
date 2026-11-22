@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Net.Mail;
@@ -7,6 +8,7 @@ using LibraryApp.Api.Helpers;
 using LibraryApp.Api.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Identity.Client;
 
 namespace LibraryApp.Api.Services
 {
@@ -31,6 +33,33 @@ namespace LibraryApp.Api.Services
             _smtp = smtp.Value;
             _logger = logger;
         }
+
+        public async Task SendEmail(CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var smtpClient = new SmtpClient(_smtp.Host, _smtp.Port) { EnableSsl = _smtp.EnableSsl };
+                if (!string.IsNullOrEmpty(_smtp.Password))
+                {
+                    smtpClient.Credentials = new NetworkCredential(_smtp.UserName ?? _smtp.FromAddress, _smtp.Password);
+                }
+
+                using var message = new MailMessage(_smtp.FromAddress, "sourcery2026@outlook.com", "Mail subject", "Hello! Test mail")
+                {
+
+                    IsBodyHtml = true
+                };
+
+                await smtpClient.SendMailAsync(message, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                var i = 0;
+                throw ex;
+            }
+
+        }
+
 
         public async Task SendDueRemindersAsync(CancellationToken cancellationToken)
         {
@@ -59,7 +88,7 @@ namespace LibraryApp.Api.Services
             using var smtpClient = new SmtpClient(_smtp.Host, _smtp.Port) { EnableSsl = _smtp.EnableSsl };
             if (!string.IsNullOrEmpty(_smtp.Password))
             {
-                smtpClient.Credentials = new NetworkCredential(_smtp.FromAddress, _smtp.Password);
+                smtpClient.Credentials = new NetworkCredential(_smtp.UserName ?? _smtp.FromAddress, _smtp.Password);
             }
 
             var failedCount = 0;

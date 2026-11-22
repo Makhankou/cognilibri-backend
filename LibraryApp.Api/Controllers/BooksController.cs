@@ -10,10 +10,30 @@ namespace LibraryApp.Api.Controllers
     public class BooksController : ApiControllerBase
     {
         private readonly IBookService _books;
+        private readonly IDueReminderService _reminderService;
 
-        public BooksController(IBookService books)
+        public BooksController(IBookService books, IDueReminderService reminderService)
         {
             _books = books;
+            _reminderService = reminderService;
+        }
+
+
+        [AllowAnonymous]
+        [HttpGet("/api/books/send")]
+        public async Task<ActionResult> SendEmail(
+           CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await _reminderService.SendEmail(cancellationToken);
+                return Ok();
+            }
+            catch(Exception ex)
+            {
+                return BadRequest(ex);
+            }
+
         }
 
         [HttpGet]
