@@ -34,33 +34,6 @@ namespace LibraryApp.Api.Services
             _logger = logger;
         }
 
-        public async Task SendEmail(CancellationToken cancellationToken)
-        {
-            try
-            {
-                using var smtpClient = new SmtpClient(_smtp.Host, _smtp.Port) { EnableSsl = _smtp.EnableSsl };
-                if (!string.IsNullOrEmpty(_smtp.Password))
-                {
-                    smtpClient.Credentials = new NetworkCredential(_smtp.UserName ?? _smtp.FromAddress, _smtp.Password);
-                }
-
-                using var message = new MailMessage(_smtp.FromAddress, "sourcery2026@outlook.com", "Mail subject", "Hello! Test mail")
-                {
-
-                    IsBodyHtml = true
-                };
-
-                await smtpClient.SendMailAsync(message, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                var i = 0;
-                throw ex;
-            }
-
-        }
-
-
         public async Task SendDueRemindersAsync(CancellationToken cancellationToken)
         {
             var template = await CompileTemplateAsync(cancellationToken);
