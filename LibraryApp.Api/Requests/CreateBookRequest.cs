@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using LibraryApp.Api.Data.Models;
 
-namespace LibraryApp.Api.Dtos
+namespace LibraryApp.Api.Requests
 {
     public class CreateBookRequest
     {

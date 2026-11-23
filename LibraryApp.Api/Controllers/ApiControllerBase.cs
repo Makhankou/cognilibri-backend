@@ -1,5 +1,6 @@
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Identity.Web;
 
 namespace LibraryApp.Api.Controllers
 {
@@ -27,6 +28,8 @@ namespace LibraryApp.Api.Controllers
                 Detail = error.Detail
             });
         }
+
+        protected string? CurrentUserId => User != null ? User.GetObjectId() : null;
 
         private static int ToStatusCode(ServiceErrorType type)
         {

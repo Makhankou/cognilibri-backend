@@ -1,4 +1,5 @@
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Requests;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web;
@@ -48,8 +49,7 @@ namespace LibraryApp.Api.Controllers
             CancellationToken cancellationToken)
         {
             // The Entra object id: stable per user, unlike the email or display name.
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
@@ -57,7 +57,7 @@ namespace LibraryApp.Api.Controllers
             // "name" is the display name Entra ID puts in the access token (as at check-in).
             var authorName = User.FindFirst("name")?.Value;
 
-            var result = await _comments.CreateAsync(bookId, request.Text, userId, authorName, cancellationToken);
+            var result = await _comments.CreateAsync(bookId, request.Text, CurrentUserId, authorName, cancellationToken);
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)

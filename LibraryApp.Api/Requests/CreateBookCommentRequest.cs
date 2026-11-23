@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Dtos
+namespace LibraryApp.Api.Requests
 {
     // Body of POST /api/books/{bookId}/comments.
     public class CreateBookCommentRequest

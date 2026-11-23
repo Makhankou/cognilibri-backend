@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Dtos;
+namespace LibraryApp.Api.Requests;
 
 public record CreateWishlistRequest(
     [Required(ErrorMessage = "Title is required.")]
