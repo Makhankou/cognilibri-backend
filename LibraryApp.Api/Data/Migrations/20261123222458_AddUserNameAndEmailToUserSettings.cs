@@ -26,6 +26,7 @@ namespace LibraryApp.Api.Data.Migrations
                 defaultValue: "");
         }
 
+
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
