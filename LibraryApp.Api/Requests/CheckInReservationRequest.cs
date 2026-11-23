@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Dtos
+namespace LibraryApp.Api.Requests
 {
     // Both optional: returning a book must not be blocked by feedback.
     public class CheckInReservationRequest

@@ -4,6 +4,7 @@ using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Helpers;
 using Microsoft.EntityFrameworkCore;
 using LibraryApp.Api.Extensions;
+using LibraryApp.Api.Requests;
 
 namespace LibraryApp.Api.Services
 {

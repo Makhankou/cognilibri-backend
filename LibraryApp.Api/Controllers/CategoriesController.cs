@@ -2,6 +2,7 @@
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using LibraryApp.Api.Requests;
 
 namespace LibraryApp.Api.Controllers
 {

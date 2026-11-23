@@ -22,13 +22,12 @@ namespace LibraryApp.Api.Controllers
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Create()
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], CookieScheme);
+            var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, CurrentUserId)], CookieScheme);
             await HttpContext.SignInAsync(CookieScheme, new ClaimsPrincipal(identity));
 
             return NoContent();

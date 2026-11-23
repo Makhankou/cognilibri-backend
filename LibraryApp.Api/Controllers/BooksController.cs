@@ -1,4 +1,5 @@
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Requests;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -60,13 +61,12 @@ namespace LibraryApp.Api.Controllers
             int itemId,
             CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var result = await _books.GetItemAsync(bookId, itemId, userId, cancellationToken);
+            var result = await _books.GetItemAsync(bookId, itemId, CurrentUserId, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)
@@ -85,13 +85,12 @@ namespace LibraryApp.Api.Controllers
             CancellationToken cancellationToken)
         {
             // The Entra object id: stable per user, unlike the email or display name.
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var result = await _books.CreateAsync(request, userId, cancellationToken);
+            var result = await _books.CreateAsync(request, CurrentUserId, cancellationToken);
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)
