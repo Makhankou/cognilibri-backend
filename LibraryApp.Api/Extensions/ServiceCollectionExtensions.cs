@@ -28,6 +28,11 @@ namespace LibraryApp.Api.Extensions
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
+            services.AddOptions<OpenLibraryOptions>()
+            .BindConfiguration("OpenLibrary")
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
             return services;
         }
     }

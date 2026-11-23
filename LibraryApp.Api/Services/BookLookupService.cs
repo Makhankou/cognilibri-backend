@@ -4,6 +4,8 @@ using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Extensions;
 using LibraryApp.Api.Helpers;
+using Microsoft.Extensions.Options;
+using LibraryApp.Api.Options;
 
 namespace LibraryApp.Api.Services
 {
@@ -12,7 +14,6 @@ namespace LibraryApp.Api.Services
     // so a value is only returned when it's clean; the librarian fills in the rest.
     public class BookLookupService : IBookLookupService
     {
-        private const string OpenLibraryUrl = "https://openlibrary.org/";
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
         // Same as CreateBookRequest.Description.
@@ -30,10 +31,10 @@ namespace LibraryApp.Api.Services
         private readonly HttpClient _http;
         private readonly ILogger<BookLookupService> _logger;
 
-        public BookLookupService(HttpClient http, ILogger<BookLookupService> logger)
+        public BookLookupService(HttpClient http, IOptions<OpenLibraryOptions> openLibrary, ILogger<BookLookupService> logger)
         {
             _http = http;
-            _http.BaseAddress = new Uri(OpenLibraryUrl);
+            _http.BaseAddress = new Uri(openLibrary.Value.BaseUrl);
             _http.Timeout = RequestTimeout;
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("LibraryApp");
             _logger = logger;
