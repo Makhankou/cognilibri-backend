@@ -11,6 +11,9 @@ namespace LibraryApp.Api.Data.Models
         [StringLength(150)]
         public string UserName { get; set; } = string.Empty;
 
+        [StringLength(150)]
+        public string DisplayName { get; set; } = string.Empty;
+
         [StringLength(200)]
         public string? Email { get; set; }
 
