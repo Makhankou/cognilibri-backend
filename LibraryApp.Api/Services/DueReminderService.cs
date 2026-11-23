@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Net.Mail;
@@ -7,6 +8,7 @@ using LibraryApp.Api.Helpers;
 using LibraryApp.Api.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Identity.Client;
 
 namespace LibraryApp.Api.Services
 {
@@ -40,13 +42,15 @@ namespace LibraryApp.Api.Services
             var lastDueDate = today.AddDays(DaysBeforeDue);
 
             // Reservations made before emails were saved have no UserEmail and can't be reminded.
+            // Only users who turned on "Notify about return date" get one; it is off until they do.
             var loans = await _db.Reservations
                 .AsNoTracking()
                 .Where(r => r.ReturnedAt == null
                     && r.ReminderSentAt == null
                     && r.UserEmail != null
                     && r.PlannedReturnDate >= today
-                    && r.PlannedReturnDate <= lastDueDate)
+                    && r.PlannedReturnDate <= lastDueDate
+                    && _db.UserSettings.Any(s => s.UserId == r.UserId && s.NotifyReturnDate))
                 .Select(r => new DueLoan(
                     r.Id,
                     r.UserEmail!,
@@ -59,7 +63,7 @@ namespace LibraryApp.Api.Services
             using var smtpClient = new SmtpClient(_smtp.Host, _smtp.Port) { EnableSsl = _smtp.EnableSsl };
             if (!string.IsNullOrEmpty(_smtp.Password))
             {
-                smtpClient.Credentials = new NetworkCredential(_smtp.FromAddress, _smtp.Password);
+                smtpClient.Credentials = new NetworkCredential(_smtp.UserName ?? _smtp.FromAddress, _smtp.Password);
             }
 
             var failedCount = 0;
