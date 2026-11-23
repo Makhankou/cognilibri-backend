@@ -35,6 +35,7 @@ namespace LibraryApp.Api.Controllers
                 ServiceErrorType.Validation => StatusCodes.Status400BadRequest,
                 ServiceErrorType.NotFound => StatusCodes.Status404NotFound,
                 ServiceErrorType.Conflict => StatusCodes.Status409Conflict,
+                ServiceErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status500InternalServerError
             };
         }

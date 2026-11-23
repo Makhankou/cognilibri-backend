@@ -10,10 +10,12 @@ namespace LibraryApp.Api.Controllers
     public class BooksController : ApiControllerBase
     {
         private readonly IBookService _books;
+        private readonly IBookLookupService _lookup;
 
-        public BooksController(IBookService books)
+        public BooksController(IBookService books, IBookLookupService lookup)
         {
             _books = books;
+            _lookup = lookup;
         }
 
         [HttpGet]
@@ -93,6 +95,25 @@ namespace LibraryApp.Api.Controllers
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)
+                : ToProblem(result.Error);
+        }
+
+        // Details for an ISBN to pre-fill the register-book form, so admin-only like registering.
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [HttpGet("/api/books/lookup")]
+        [ProducesResponseType<BookLookupDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+        public async Task<ActionResult<BookLookupDto>> Lookup(
+            [FromQuery] string isbn,
+            CancellationToken cancellationToken)
+        {
+            var result = await _lookup.LookupAsync(isbn, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
                 : ToProblem(result.Error);
         }
 

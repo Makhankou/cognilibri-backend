@@ -16,6 +16,7 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IDueReminderService, DueReminderService>();
             services.AddScoped<IBookCommentService, BookCommentService>();
             services.AddScoped<IUserSettingsService, UserSettingsService>();
+            services.AddHttpClient<IBookLookupService, BookLookupService>();
 
             services.AddOptions<FrontendOptions>()
                 .BindConfiguration("Frontend")
@@ -26,6 +27,11 @@ namespace LibraryApp.Api.Extensions
                 .BindConfiguration("Smtp")
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
+
+            services.AddOptions<OpenLibraryOptions>()
+            .BindConfiguration("OpenLibrary")
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
             return services;
         }

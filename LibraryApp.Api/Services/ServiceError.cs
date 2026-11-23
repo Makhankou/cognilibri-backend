@@ -4,7 +4,9 @@ namespace LibraryApp.Api.Services
     {
         Validation,
         NotFound,
-        Conflict
+        Conflict,
+        // An outside service the request depends on (e.g. Open Library) failed.
+        Unavailable
     }
 
     public sealed record ServiceError(ServiceErrorType Type, string Title, string Detail);
