@@ -13,10 +13,34 @@ namespace LibraryApp.Api.Controllers
     public class UsersController : ApiControllerBase
     {
         private readonly IUserSettingsService _userSettings;
+        private readonly IAuthorizationService _authorization;
 
-        public UsersController(IUserSettingsService userSettings)
+        public UsersController(IUserSettingsService userSettings, IAuthorizationService authorization)
         {
             _userSettings = userSettings;
+            _authorization = authorization;
+        }
+
+        // The profile the frontend loads once after sign-in (PSF2F-51). The roles
+        // are only in the API's access token, which the frontend can't read.
+        [HttpGet("me")]
+        [ProducesResponseType<CurrentUserDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<CurrentUserDto>> GetMe(CancellationToken cancellationToken)
+        {
+            var userId = User.GetObjectId();
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized();
+            }
+            // The API's tokens are v1.0: the sign-in email is "upn", not "preferred_username".
+            var email = User.FindFirst(ClaimTypes.Upn)?.Value;
+            var name = User.FindFirst("name")?.Value;
+            // Checks the same policy the admin endpoints use, so the role name lives in one place.
+            var admin = await _authorization.AuthorizeAsync(User, "AdminOnly");
+            var office = await _userSettings.GetOfficeAsync(userId, cancellationToken);
+
+            return Ok(new CurrentUserDto(userId, name, email, office, admin.Succeeded));
         }
 
         [HttpGet("settings")]
