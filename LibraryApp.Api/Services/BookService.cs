@@ -3,7 +3,6 @@ using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Helpers;
 using LibraryApp.Api.Requests;
-using LibraryApp.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace LibraryApp.Api.Services
@@ -15,12 +14,10 @@ namespace LibraryApp.Api.Services
         private const int MaxCoverBytes = 2 * 1024 * 1024;
 
         private readonly LibraryAppDbContext _db;
-        private readonly IGoogleBooksService _googleService;
 
-        public BookService(LibraryAppDbContext db, IGoogleBooksService googleService)
+        public BookService(LibraryAppDbContext db)
         {
             _db = db;
-            _googleService = googleService;
         }
 
         public async Task<ServiceResult<PagedResultDto<BookCatalogDto>>> GetCatalogAsync(
@@ -505,10 +502,5 @@ public async Task<ServiceResult<BookItemLocatorDto>> FindItemByCodeAsync(
                 "No copy has this item code."));
         }
 
-        public async Task<ServiceResult<BookExternalDetailsDto?>> GetExternalBook(string isbn, CancellationToken cancellationToken)
-        {
-            var result = await _googleService.FindByIsbnAsync(isbn, cancellationToken);
-            return ServiceResult<BookExternalDetailsDto?>.Success(result);
-        }
     }
 }

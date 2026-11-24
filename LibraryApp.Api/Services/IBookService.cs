@@ -29,7 +29,5 @@ namespace LibraryApp.Api.Services
         Task<ServiceResult<BookCoverDto>> GetCoverAsync(int bookId, CancellationToken cancellationToken);
 
         Task<ServiceResult<BookItemLocatorDto>> FindItemByCodeAsync(string code, CancellationToken cancellationToken);
-
-        Task<ServiceResult<BookExternalDetailsDto?>> GetExternalBook(string isbn, CancellationToken cancellationToken);
     }
 }
