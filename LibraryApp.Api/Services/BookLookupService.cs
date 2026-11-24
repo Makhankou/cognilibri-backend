@@ -52,8 +52,7 @@ namespace LibraryApp.Api.Services
             {
                 return await FindAsync(normalizedIsbn, cancellationToken);
             }
-            catch (Exception ex) when (ex is HttpRequestException
-                || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+            catch (Exception ex) when (IsOpenLibraryFailure(ex, cancellationToken))
             {
                 _logger.LogWarning(ex, "Open Library lookup for ISBN {Isbn} failed.", normalizedIsbn);
 
@@ -62,6 +61,13 @@ namespace LibraryApp.Api.Services
                     "Book lookup unavailable",
                     "Book lookup is unavailable right now. Fill in the details by hand.");
             }
+        }
+
+        // Open Library didn't answer, or timed out (a cancelled request from the caller doesn't count).
+        private static bool IsOpenLibraryFailure(Exception ex, CancellationToken cancellationToken)
+        {
+            return ex is HttpRequestException
+                || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested);
         }
 
         // Authors' names come only from the "data" view; format, language and
