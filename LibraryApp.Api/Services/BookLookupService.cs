@@ -19,6 +19,10 @@ namespace LibraryApp.Api.Services
         // Same as CreateBookRequest.Description.
         private const int MaxDescriptionLength = 4000;
 
+        // Same as BookService.ParseCover, so a found cover is accepted on register.
+        private const int MaxCoverBytes = 2 * 1024 * 1024;
+        private static readonly string[] CoverTypes = ["image/jpeg", "image/png", "image/webp"];
+
         // Only full dates: "2007", "July 2008" or "07/01/2015" (1 July or 7 January?)
         // would put a made-up day into the form.
         private static readonly string[] FullDateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy"];
@@ -52,8 +56,7 @@ namespace LibraryApp.Api.Services
             {
                 return await FindAsync(normalizedIsbn, cancellationToken);
             }
-            catch (Exception ex) when (ex is HttpRequestException
-                || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+            catch (Exception ex) when (IsOpenLibraryFailure(ex, cancellationToken))
             {
                 _logger.LogWarning(ex, "Open Library lookup for ISBN {Isbn} failed.", normalizedIsbn);
 
@@ -62,6 +65,13 @@ namespace LibraryApp.Api.Services
                     "Book lookup unavailable",
                     "Book lookup is unavailable right now. Fill in the details by hand.");
             }
+        }
+
+        // Open Library didn't answer, or timed out (a cancelled request from the caller doesn't count).
+        private static bool IsOpenLibraryFailure(Exception ex, CancellationToken cancellationToken)
+        {
+            return ex is HttpRequestException
+                || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested);
         }
 
         // Authors' names come only from the "data" view; format, language and
@@ -98,7 +108,43 @@ namespace LibraryApp.Api.Services
                 ToFullDate(book.PublishDate),
                 book.Publishers?.FirstOrDefault()?.Name,
                 ToLanguageName(edition?.Languages?.FirstOrDefault()?.Key),
-                ToFormat(edition?.PhysicalFormat)));
+                ToFormat(edition?.PhysicalFormat),
+                await GetCoverAsync(book.Cover?.Large, cancellationToken)));
+        }
+
+        // Returned as a data URL, the format CreateBookRequest.Cover takes. A cover
+        // that can't be downloaded is left out, so the other details still arrive.
+        private async Task<string?> GetCoverAsync(string? url, CancellationToken cancellationToken)
+        {
+            if (url is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                var contentType = response.Content.Headers.ContentType?.MediaType;
+
+                if (!response.IsSuccessStatusCode
+                    || !CoverTypes.Contains(contentType)
+                    || response.Content.Headers.ContentLength > MaxCoverBytes)
+                {
+                    return null;
+                }
+
+                var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+
+                return content.Length <= MaxCoverBytes
+                    ? $"data:{contentType};base64,{Convert.ToBase64String(content)}"
+                    : null;
+            }
+            catch (Exception ex) when (IsOpenLibraryFailure(ex, cancellationToken))
+            {
+                _logger.LogWarning(ex, "Open Library cover download from {Url} failed.", url);
+
+                return null;
+            }
         }
 
         // A text field is either a plain string or { "type": "/type/text", "value": "..." }.
@@ -164,9 +210,12 @@ namespace LibraryApp.Api.Services
             List<NamedItem>? Authors,
             List<NamedItem>? Publishers,
             int? NumberOfPages,
-            string? PublishDate);
+            string? PublishDate,
+            CoverLinks? Cover);
 
         private sealed record NamedItem(string? Name);
+
+        private sealed record CoverLinks(string? Large);
 
         private sealed record Edition(
             string? PhysicalFormat,

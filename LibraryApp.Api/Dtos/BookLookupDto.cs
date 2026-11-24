@@ -12,6 +12,8 @@ namespace LibraryApp.Api.Dtos
         DateOnly? PublicationDate,
         string? Publisher,
         string? EditionLanguage,
-        BookFormat? Format
+        BookFormat? Format,
+        // A data URL ("data:image/jpeg;base64,..."), like CreateBookRequest.Cover.
+        string? Cover
     );
 }
