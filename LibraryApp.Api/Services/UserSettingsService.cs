@@ -1,6 +1,7 @@
 ﻿using LibraryApp.Api.Data;
 using LibraryApp.Api.Data.Models;
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Requests;
 using Microsoft.EntityFrameworkCore;
 
 namespace LibraryApp.Api.Services
@@ -35,6 +36,17 @@ namespace LibraryApp.Api.Services
                 settings.NotifyWaitlistAvailable,
                 settings.NotifyWishlistAvailable
                 ));
+        }
+
+        // Unlike GetByUserIdAsync, no default: a user who never saved settings has
+        // no office yet. A deleted office counts as none, so they choose a new one.
+        public Task<OfficeDto?> GetOfficeAsync(string userId, CancellationToken cancellationToken)
+        {
+            return _db.UserSettings
+                .AsNoTracking()
+                .Where(s => s.UserId == userId && !s.Location.IsDeleted)
+                .Select(s => new OfficeDto(s.Location.Id, s.Location.Name))
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
         public async Task<ServiceResult<UserSettingsDto>> SaveAsync(string userId, SaveUserSettingsRequest request, CancellationToken cancellationToken)

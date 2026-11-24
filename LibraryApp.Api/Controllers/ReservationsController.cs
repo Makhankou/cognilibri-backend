@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Requests;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web;
@@ -16,7 +17,8 @@ namespace LibraryApp.Api.Controllers
             _reservations = reservations;
         }
 
-        // The signed-in user's own reservations, for the My reservations page.
+        // The signed-in user's own reservations, for the My reservations page and
+        // the Dashboard's My reservations card (status=borrowed).
         [HttpGet]
         [ProducesResponseType<PagedResultDto<ReservationListItemDto>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -25,15 +27,15 @@ namespace LibraryApp.Api.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
             [FromQuery] string sort = "recent",
+            [FromQuery] string? status = null,
             CancellationToken cancellationToken = default)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var result = await _reservations.GetForUserAsync(userId, page, pageSize, sort, cancellationToken);
+            var result = await _reservations.GetForUserAsync(CurrentUserId, page, pageSize, sort, status, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)
@@ -46,13 +48,13 @@ namespace LibraryApp.Api.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<ActionResult<ReservationSummaryDto>> GetSummary(CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            return Ok(await _reservations.GetSummaryAsync(userId, cancellationToken));
+            return Ok(await _reservations.GetSummaryAsync(CurrentUserId, cancellationToken));
         }
 
         // The Dashboard's reading charts for the signed-in user.
@@ -61,13 +63,12 @@ namespace LibraryApp.Api.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<ActionResult<ReadingStatsDto>> GetReadingStats(CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            return Ok(await _reservations.GetReadingStatsAsync(userId, cancellationToken));
+            return Ok(await _reservations.GetReadingStatsAsync(CurrentUserId, cancellationToken));
         }
 
         // Called by Confirm reservation in the Check out modal.
@@ -82,8 +83,7 @@ namespace LibraryApp.Api.Controllers
             CancellationToken cancellationToken)
         {
             // The Entra object id: stable per user, unlike the email or display name.
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
@@ -92,7 +92,7 @@ namespace LibraryApp.Api.Controllers
             var userEmail = User.FindFirst(ClaimTypes.Upn)?.Value;
             var userName = User.FindFirst("name")?.Value;
 
-            var result = await _reservations.CreateAsync(request, userId, userEmail, userName, cancellationToken);
+            var result = await _reservations.CreateAsync(request, CurrentUserId, userEmail, userName, cancellationToken);
 
             return result.IsSuccess
                 ? StatusCode(StatusCodes.Status201Created, result.Value)
@@ -111,15 +111,14 @@ namespace LibraryApp.Api.Controllers
             CheckInReservationRequest request,
             CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
             // "name" is the display name Entra ID puts in the access token.
             var authorName = User.FindFirst("name")?.Value;
 
-            var result = await _reservations.CheckInAsync(id, request, userId, authorName, cancellationToken);
+            var result = await _reservations.CheckInAsync(id, request, CurrentUserId, authorName, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)
@@ -138,13 +137,12 @@ namespace LibraryApp.Api.Controllers
             UpdateReservationRequest request,
             CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var result = await _reservations.UpdateAsync(id, request, userId, cancellationToken);
+            var result = await _reservations.UpdateAsync(id, request, CurrentUserId, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)

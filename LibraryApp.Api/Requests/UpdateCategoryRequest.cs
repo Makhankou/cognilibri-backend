@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Dtos
+namespace LibraryApp.Api.Requests
 {
-    public class CreateCategoryRequest
+    public class UpdateCategoryRequest
     {
         [Required]
         [StringLength(100)]

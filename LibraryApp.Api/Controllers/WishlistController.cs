@@ -1,4 +1,5 @@
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Requests;
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,13 +29,12 @@ namespace LibraryApp.Api.Controllers
             CancellationToken cancellationToken = default)
         {
             // The Entra object id: stable per user, unlike the email or display name.
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var result = await _wishlist.GetWishlistAsync(userId, page, pageSize, sort, cancellationToken);
+            var result = await _wishlist.GetWishlistAsync(CurrentUserId, page, pageSize, sort, cancellationToken);
 
             return result.IsSuccess
                 ? Ok(result.Value)
@@ -50,13 +50,12 @@ namespace LibraryApp.Api.Controllers
             [FromBody] CreateWishlistRequest request,
             CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
-            var result = await _wishlist.CreateWishlistRequestAsync(request, userId, cancellationToken);
+            var result = await _wishlist.CreateWishlistRequestAsync(request, CurrentUserId, cancellationToken);
 
             if (!result.IsSuccess)
             {
@@ -74,16 +73,15 @@ namespace LibraryApp.Api.Controllers
         [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> ToggleVote([FromRoute] int id, CancellationToken cancellationToken)
         {
-            var userId = User.GetObjectId();
 
-            if (string.IsNullOrEmpty(userId))
+            if (string.IsNullOrEmpty(CurrentUserId))
             {
                 return Unauthorized();
             }
 
             try
             {
-                var response = await _wishlist.ToggleVoteAsync(id, userId, cancellationToken);
+                var response = await _wishlist.ToggleVoteAsync(id, CurrentUserId, cancellationToken);
                 return Ok(response);
             }
             catch (KeyNotFoundException)

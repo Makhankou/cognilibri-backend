@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace LibraryApp.Api.Dtos
+namespace LibraryApp.Api.Requests
 {
     // Nullable with [Required], so a missing field is a 400 instead of a silent 0.
     public class CreateReservationRequest

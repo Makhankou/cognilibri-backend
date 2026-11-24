@@ -1,5 +1,6 @@
 using LibraryApp.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Identity.Web;
 
 namespace LibraryApp.Api.Controllers
 {
@@ -28,6 +29,8 @@ namespace LibraryApp.Api.Controllers
             });
         }
 
+        protected string? CurrentUserId => User != null ? User.GetObjectId() : null;
+
         private static int ToStatusCode(ServiceErrorType type)
         {
             return type switch
@@ -35,6 +38,7 @@ namespace LibraryApp.Api.Controllers
                 ServiceErrorType.Validation => StatusCodes.Status400BadRequest,
                 ServiceErrorType.NotFound => StatusCodes.Status404NotFound,
                 ServiceErrorType.Conflict => StatusCodes.Status409Conflict,
+                ServiceErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status500InternalServerError
             };
         }

@@ -1,4 +1,5 @@
 using LibraryApp.Api.Dtos;
+using LibraryApp.Api.Requests;
 
 namespace LibraryApp.Api.Services
 {
@@ -9,6 +10,7 @@ namespace LibraryApp.Api.Services
             int page,
             int pageSize,
             string sort,
+            string? status,
             CancellationToken cancellationToken);
 
         Task<ReservationSummaryDto> GetSummaryAsync(string userId, CancellationToken cancellationToken);
