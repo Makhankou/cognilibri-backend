@@ -123,12 +123,6 @@ builder.Services.AddOpenApi("internal", options =>
 
 builder.Services.Configure<GoogleBooksOptions>(builder.Configuration.GetSection("GoogleBooks"));
 
-builder.Services.AddHttpClient<IGoogleBooksService, GoogleBooksService>((sp, client) =>
-{
-    var opts = sp.GetRequiredService<IOptions<GoogleBooksOptions>>().Value;
-    client.BaseAddress = new Uri(opts.BaseUrl);
-    client.Timeout = TimeSpan.FromSeconds(10);
-});
 
 
 var app = builder.Build();

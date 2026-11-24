@@ -1,5 +1,6 @@
 using LibraryApp.Api.Options;
 using LibraryApp.Api.Services;
+using Microsoft.Extensions.Options;
 
 namespace LibraryApp.Api.Extensions
 {
@@ -16,7 +17,12 @@ namespace LibraryApp.Api.Extensions
             services.AddScoped<IDueReminderService, DueReminderService>();
             services.AddScoped<IBookCommentService, BookCommentService>();
             services.AddScoped<IUserSettingsService, UserSettingsService>();
-            services.AddHttpClient<IBookLookupService, BookLookupService>();
+            services.AddHttpClient<IBookLookupService, GoogleBooksService>((sp, client) =>
+            {
+                var opts = sp.GetRequiredService<IOptions<GoogleBooksOptions>>().Value;
+                client.BaseAddress = new Uri(opts.BaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(10);
+            });
 
             services.AddOptions<FrontendOptions>()
                 .BindConfiguration("Frontend")

@@ -1,16 +1,19 @@
-﻿using LibraryApp.Api.Dtos;
+﻿
+using LibraryApp.Api.Dtos;
 using LibraryApp.Api.Options;
 using Microsoft.Extensions.Options;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 
 namespace LibraryApp.Api.Services
 {
-    public class GoogleBooksService : IGoogleBooksService
+    public class GoogleBooksService : IBookLookupService
     {
         private readonly HttpClient _http;
         private readonly GoogleBooksOptions _options;
         private readonly ILogger<GoogleBooksService> _logger;
+        private static readonly string[] FullDateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy"];
 
         public GoogleBooksService(HttpClient http, IOptions<GoogleBooksOptions> options, ILogger<GoogleBooksService> logger)
         {
@@ -19,8 +22,15 @@ namespace LibraryApp.Api.Services
             _logger = logger;
         }
 
+        private static DateOnly? ToFullDate(string? text)
+        {
+            return DateOnly.TryParseExact(
+                text?.Trim(), FullDateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                ? date
+                : null;
+        }
 
-        public async Task<BookExternalDetailsDto?> FindByIsbnAsync(string isbn, CancellationToken ct = default)
+        public async Task<ServiceResult<BookLookupDto>> LookupAsync(string isbn, CancellationToken ct = default)
         {
             //var normalized = Normalize(isbn);
 
@@ -54,17 +64,17 @@ namespace LibraryApp.Api.Services
             if (payload is null || payload.TotalItems == 0 || volume is null)
                 return null;
 
-            return new BookExternalDetailsDto
-            {
-                Isbn = isbn,
-                Author = volume.Authors != null ? string.Join(", ", volume.Authors) : string.Empty,
-                CoverUrl = volume.ImageLinks?.Thumbnail,
-                Description = volume.Description,
-                EditionLanguage = volume.Language,
-                PageCount = volume.PageCount,
-                Publisher = volume.Publisher,
-                Title = volume.Title ?? volume.Subtitle ?? string.Empty
-            };
+            return ServiceResult<BookLookupDto>.Success(new BookLookupDto(
+               volume.Title ?? volume.Subtitle ?? string.Empty,
+               volume.Authors,
+                volume.Description,
+                volume.PageCount,
+               ToFullDate(volume.PublishedDate),
+               volume.Publisher,
+               volume.Language,
+               null,
+               volume.ImageLinks?.Thumbnail));
+
         }
 
 
