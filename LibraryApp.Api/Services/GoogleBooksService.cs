@@ -13,7 +13,7 @@ namespace LibraryApp.Api.Services
         private readonly HttpClient _http;
         private readonly GoogleBooksOptions _options;
         private readonly ILogger<GoogleBooksService> _logger;
-        private static readonly string[] FullDateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy"];
+        private static readonly string[] FullDateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy", "yyyy"];
 
         public GoogleBooksService(HttpClient http, IOptions<GoogleBooksOptions> options, ILogger<GoogleBooksService> logger)
         {
@@ -24,10 +24,13 @@ namespace LibraryApp.Api.Services
 
         private static DateOnly? ToFullDate(string? text)
         {
-            return DateOnly.TryParseExact(
-                text?.Trim(), FullDateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-                ? date
-                : null;
+            if (DateOnly.TryParseExact(
+                text?.Trim(), FullDateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            {
+                return date;
+            }
+
+            return null;
         }
 
         public async Task<ServiceResult<BookLookupDto>> LookupAsync(string isbn, CancellationToken ct = default)
