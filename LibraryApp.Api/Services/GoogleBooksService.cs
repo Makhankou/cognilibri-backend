@@ -15,6 +15,9 @@ namespace LibraryApp.Api.Services
         private readonly ILogger<GoogleBooksService> _logger;
         private static readonly string[] FullDateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy", "yyyy"];
 
+        private const int MaxCoverBytes = 2 * 1024 * 1024;
+        private static readonly string[] CoverTypes = ["image/jpeg", "image/png", "image/webp"];
+
         public GoogleBooksService(HttpClient http, IOptions<GoogleBooksOptions> options, ILogger<GoogleBooksService> logger)
         {
             _http = http;
@@ -76,8 +79,47 @@ namespace LibraryApp.Api.Services
                volume.Publisher,
                volume.Language,
                null,
-               volume.ImageLinks?.Thumbnail));
+               await GetCoverAsync(volume.ImageLinks?.Thumbnail, ct)));
 
+        }
+
+        // Returned as a data URL, the format CreateBookRequest.Cover takes. A cover
+        // that can't be downloaded is left out, so the other details still arrive.
+        private async Task<string?> GetCoverAsync(string? url, CancellationToken ct)
+        {
+            if (url is null)
+            {
+                return null;
+            }
+
+            // Google returns http:// thumbnail links; the same image is served over https.
+            var httpsUrl = url.Replace("http://", "https://");
+
+            try
+            {
+                using var response = await _http.GetAsync(httpsUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+                var contentType = response.Content.Headers.ContentType?.MediaType;
+
+                if (!response.IsSuccessStatusCode
+                    || !CoverTypes.Contains(contentType)
+                    || response.Content.Headers.ContentLength > MaxCoverBytes)
+                {
+                    return null;
+                }
+
+                var content = await response.Content.ReadAsByteArrayAsync(ct);
+
+                return content.Length <= MaxCoverBytes
+                    ? $"data:{contentType};base64,{Convert.ToBase64String(content)}"
+                    : null;
+            }
+            catch (Exception ex) when (ex is HttpRequestException
+                || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                _logger.LogWarning(ex, "Google Books cover download from {Url} failed.", httpsUrl);
+
+                return null;
+            }
         }
 
 
